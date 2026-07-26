@@ -52,10 +52,17 @@ still works.**
   **⚠️ The `74%`/`88%` contingency in the plan is WRONG — do not apply it.** It carries the
   same 14-point gap and would overlap in the top zone instead of the bottom. Scratch it.
 
-  **Before writing any fix, get one observation:** is the missing label *underneath* the
-  visible one (overlap — diagnosis holds), or somewhere outside the plot / over the legend
-  (clamp is not behaving as the source says — the whole analysis restarts)? This has not been
-  reproduced anywhere but the device, so that detail is the gate.
+  **✅ CONFIRMED on device July 26 2026: the missing label was underneath the other one.**
+  The gate is answered and the overlap diagnosis holds — the clamp behaves as the plugin
+  source says, ejection is genuinely closed, and the only remaining defect is two labels drawn
+  on top of each other. The falsifying alternative (label outside the plot) did not occur.
+
+  **What a fix has to satisfy — nothing here is decided, no code was written:** separation
+  between the two stagger levels must exceed one label's **text width** (~40-50px on screen),
+  not its font size — roughly **25+ percentage points apart on a ~200px plot**, scaling with
+  plot height, so the PDF's 800x300 canvas is the binding case exactly as it was for the
+  original bug. Whether two levels even fit in the bottom zone is an open question; a single
+  level, shorter label content, and a collision-aware offset are all live options.
 
   **`test/g-chart-annotations.js` is green on the broken build and will stay green through a
   bad fix.** It asserts no `yAdjust`, percentages in the bottom half, screen/PDF parity, and

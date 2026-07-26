@@ -411,13 +411,20 @@ So the fix removed one failure mode and installed another with an identical symp
 `74%`/`88%` swap written into the plan and TODO as the contingency would not have helped** —
 it has the same 14-point gap, so it would overlap in the top zone instead of the bottom.
 
-> **UNVERIFIED — this is a code-derived hypothesis, not a reproduction.** There is no browser
-> on the droplet and the visual symptom has never been reproduced here; both the original
-> defect and this diagnosis rest on reading the plugin plus one device report. **The
-> discriminating observation for the next session:** if the missing label is *underneath* the
-> visible one, the overlap diagnosis holds. If it is somewhere outside the plot — over the
-> legend, off the canvas — then finding (1) is wrong, the clamp is not doing what the source
-> says, and the whole analysis restarts. Ask for that detail before writing any code.
+> **CONFIRMED on device, July 26 2026: the missing label was underneath the other one.**
+> The diagnosis above was derived from the plugin source before this was known, and the
+> device then matched it — the clamp behaves exactly as the source says, ejection is closed,
+> and the remaining defect is purely that two labels are drawn on top of each other. The
+> alternative that would have falsified it (a label outside the plot, over the legend or off
+> the canvas) was **not** what happened.
+>
+> **What the fix must satisfy, for whoever picks this up:** the vertical separation between
+> the two stagger levels has to exceed one label's *text width* (~40-50px on screen), not its
+> font size. As percentages that is roughly **25+ points apart on a ~200px plot**, and it
+> scales with plot height — so the PDF's 800x300 canvas is the binding case, as it was for the
+> original bug. Two levels may simply not fit in the bottom zone; dropping to a single level,
+> shortening the content, or an opaque-background collision offset are all live options and
+> **none of them has been decided.** No code was written.
 
 #### The test suite proved the wrong property, and went green doing it
 

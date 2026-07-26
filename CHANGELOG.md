@@ -36,9 +36,9 @@ entry is the record of what is known.
   paints over the earlier. The clamp compresses the gap further by pushing the `12%` level up.
 - **The `74%`/`88%` contingency recorded in the plan is wrong** — same 14-point gap, so it
   would overlap in the top zone instead. Do not apply it.
-- **Unverified**: the visual symptom has never been reproduced off-device. If the missing
-  label turns out to be *outside* the plot rather than underneath its neighbour, this
-  diagnosis is wrong and the analysis restarts.
+- **Confirmed on device (July 26 2026): the missing label was underneath the other one.** The
+  diagnosis was derived from the plugin source before this was known and the device matched
+  it. Ejection is genuinely closed; the remaining defect is overlap alone.
 
 ### Guarded (and the guard is the lesson)
 - New `test/g-chart-annotations.js` — 9 checks: no `yAdjust` on a water label, percentages in

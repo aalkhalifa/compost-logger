@@ -31,13 +31,35 @@ still works.**
   snapshot, plus `sites`/`recipes`/`ingHist`/units/settings all unchanged. A later sync
   stayed clean, which is the case that matters since the original bug minted a duplicate on
   every sign-in. **Promoted to production as v3.82.**
+- [ ] **v3.84a — water-label placement, BUILT, AWAITING iPAD CHECK (July 26 2026).** Water
+  markers on the chart placed their rotated `W Light/Medium/Heavy` label with a pixel
+  `yAdjust`. In chartjs-plugin-annotation 3.0.1 the clamp that keeps a label inside the plot
+  (`adjustLabelCoordinate`) runs **before** `yAdjust` is added and never sees it, so any
+  offset larger than the remaining plot height silently draws the label outside the plot —
+  over the legend or off the canvas. Needs 2+ watered entries to show, which is why it
+  survived v3.79n–q. Both charts now position the label as a **percent of plot height**
+  (`12%` / `26%`, up from the bottom) with no `yAdjust` at all, so the clamp is the last word
+  and ejection is structurally impossible. New `test/g-chart-annotations.js` guards the class
+  (no `yAdjust` on a water label, percentages in the bottom half, screen and PDF identical,
+  plugin pinned at 3.0.1) and was mutation-tested against the v3.83 markup — 7 of 9 fail
+  there, each naming the cause. Suite is now **108 checks across 6 suites**.
+  **Check on iPad Safari on a pile with 2+ waterings:** both stagger levels fully inside the
+  plot, portrait and landscape, FIT and EXPAND, **and in a generated PDF** (the 800x300 PDF
+  canvas is the tightest for vertical room). **If the labels appear at the *top* instead,
+  swap the two percentages to `74%`/`88%`** — that would mean the plugin's start/end
+  orientation was read backwards. The plugin behaviour this rests on is recorded in
+  PROJECT.md > Architecture Notes > *Chart annotations*; the approved change list, including
+  the alternatives rejected on sequencing, is in `docs/plans/2026-07-26-v3.84a-water-labels.md`.
 - [ ] **Group G — Drive/GSI removal, deferred to ~July 27 2026.** Now that production runs
   on PocketBase, Drive is the fallback for anyone who has not migrated. Let it sit a week
   before deleting it.
 
-  **Group G opens the `v3.84a` beta line, and that line carries these riders** — each is
-  too small to justify its own release, and all three need the same beta soak and device
-  check, so they ship together:
+  **The `v3.84a` line is already open** — it was opened July 26 by the water-label placement
+  fix (see NOW, below), not by Group G. Group G and the riders below land as `v3.84b`
+  onward, so the water fix gets an iPad check with exactly one visual change to judge.
+
+  **The line carries these riders** — each is too small to justify its own release, and all
+  need the same beta soak and device check, so they ship together:
   - **`history.back()` in `privacy.html`'s BACK TO APP anchor** — the cheap candidate fix
     for the standalone-PWA reload. Needs an iPad check on the beta build; if bfcache does
     not restore the form, drop it and leave the limitation accepted. See Operational.

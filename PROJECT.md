@@ -1036,6 +1036,34 @@ work without credential prompts.
 ### Single-file constraint
 Everything is one `index.html`. No build system. Surgical edits only — never rebuild from scratch.
 
+### Chart annotations — `chartjs-plugin-annotation` 3.0.1 (read before moving a label)
+
+Established July 26 2026 by reading the pinned plugin source, after four attempts in one
+July-15 session (v3.79n–q) failed to place the water labels reliably. Both facts below are
+counter-intuitive and one of them contradicts a commit message in this repo.
+
+- **For a vertical line annotation, `position:"start"` is the plot BOTTOM and `"end"` is the
+  TOP.** With only `xMin`/`xMax` set, `limitedLineScale.yScaleID` is
+  `{start:'bottom', end:'top', startProp:'y', endProp:'y2'}`, so the line's `p1` is
+  `(x, bottom)` and `p2` is `(x, top)`. A percent position (`"12%"`) walks **up from the
+  bottom**. **The v3.79p commit message states the opposite** ("Move ... to the TOP
+  (position:end, like TURN labels)") — it is wrong, and history cannot be corrected, so this
+  note is the correction.
+- **The clamp runs BEFORE the offset, so a pixel `yAdjust` can silently eject a label.**
+  `calculateLabelPosition` computes `centerY = adjustLabelCoordinate(pt.y, chartArea) +
+  yAdjust`. `adjustLabelCoordinate` is the function that keeps a label inside the plot, and
+  it never sees `yAdjust`. Any offset larger than the remaining plot height draws the label
+  outside the plot — over the legend, or off the canvas — with no error and nothing on
+  screen. It needs 2+ markers to show, because it is the second stagger level that runs out
+  of room first.
+
+**The rule that follows:** express a marker label's vertical position as a **percent of plot
+height**, never a pixel `yAdjust`. With no `yAdjust` the clamp is the last word and ejection
+is structurally impossible, whatever the chart height, label length or legend row count.
+Enforced by `test/g-chart-annotations.js`, which also pins the plugin at 3.0.1 — the
+start/end orientation and percent support are version-specific, so a bump must force a
+re-read rather than silently moving every label.
+
 ### Key functions
 - `buildCycles(entries)` — splits entries into cycles by turn entries. Turn entry is LAST in its cycle.
 - `cycleHighestStageStatus(cycleEntries)` — returns highest active stage + thermophilic start

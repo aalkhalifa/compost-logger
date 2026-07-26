@@ -7,6 +7,119 @@ This project uses date-stamped `v3.XX` releases with letter sub-revisions
 (e.g. `v3.77q`). Beta builds ship from `/beta/`; production is promoted by copying
 `beta/index.html` to the repo-root `index.html`. `sw.js` is shared by both.
 
+## [3.83] - 2026-07-22 — PRODUCTION
+
+**The privacy policy is published and reachable, which was a launch blocker.** Promotion of
+beta v3.83b. Tag `v3.83`. Carries everything in v3.82; Drive still retained.
+
+### Added
+- **`PRIVACY.md`** at the repo root as the reviewed source, and **`privacy.html`** (root and
+  `beta/`, byte-identical) as the page users actually read.
+- Links to it from the **sign-in/sign-up overlay** and **Settings > ABOUT**. A standalone
+  page rather than in-app text: the single-file app forbids backticks in JS strings, but the
+  real objection is that embedding it creates two copies of a legal document and the one
+  users read would be the one nobody reviewed. It also gives the App Store / Play backlog
+  item a real URL, which a `github.com` blob link does not.
+
+### Fixed
+- **v3.83b — the overlay's privacy link existed in the file and rendered zero times.**
+  v3.83a put the anchor inside `#auth-intro`; `authRenderMode()` sets that element's
+  `.textContent`, which replaces every child node, and `openAuth()` calls `authRenderMode()`
+  before un-hiding the overlay. The anchor was destroyed on the way in, every time. The
+  anchor moved to a sibling `#auth-privacy` that no JS touches, and `#auth-intro` went back
+  to being a pure `textContent` target with a comment saying why markup must not go back in.
+
+### Changed
+- Two factual corrections to the policy text before publishing, both from checking the claim
+  against the code rather than trusting the draft: **"encrypted backups" → "encrypted at
+  rest by our storage provider"** (`compost-backup.sh` uploads a plain snapshot zip;
+  Cloudflare encrypts at rest, we do not encrypt anything), and the **Cloudflare R2 Western
+  Europe** location was confirmed by Abdulla rather than assumed — nothing in the repo
+  records the bucket's jurisdiction.
+- `sw.js` cache key → `compost-logger-v3.83`; `privacy.html` precached so the link works
+  offline.
+
+> **All 94 checks passed on the broken v3.83a build.** The Settings link worked, because
+> nothing rewrites the ABOUT card — which is exactly what made it look fine from the desk.
+> The bug was found by tapping the link on iPad Safari in standalone PWA mode.
+>
+> **The first promotion was reset and re-done.** v3.83a was fully built, tested and tagged,
+> then rolled back and only the beta line pushed — not because anything failed, but because
+> the one risk flagged at plan time (iOS `target="_blank"` behaviour) had not been checked on
+> a device. Rolling it back cost minutes; shipping it would have put the broken link in front
+> of every user.
+
+### Guarded
+- **Five assertions in `test/f-account-ui.js`** covering the class, not the instance: the
+  anchor lives in `#auth-privacy`, `#auth-intro` holds no markup, `authRenderMode` *still*
+  overwrites it (so the guard cannot quietly become pointless), no JS references
+  `#auth-privacy`, and both links exist. **Mutation-tested against the real broken v3.83a
+  markup** — two correctly fail there, naming the cause. Suite: 99 checks across 5 suites.
+
+### Known limitation
+- In standalone PWA, tapping the privacy link and returning **reloads the app, losing a
+  half-typed email and password.** Accepted as an annoyance rather than data loss — the link
+  sits above the fields, so the natural order is read-then-type. `history.back()` in
+  `privacy.html`'s BACK TO APP anchor is the cheapest thing to try but is untested; bfcache
+  behaviour in a standalone PWA cannot be reasoned about from the desk.
+
+## [Unversioned] - 2026-07-21 — INFRASTRUCTURE
+
+No app code and no version bump — recorded here because the header promises *all notable
+changes*, and this one is the difference between losing everyone's data and not.
+
+**The vault had no backup at all until this date.** `pb_data` was 442 KB on a single
+droplet: no PocketBase backup cron, no S3, no snapshots, no timer. As of v3.82 that file is
+the authoritative store for every user's piles. Full detail and the restore runbook are in
+`deploy/pocketbase/BACKUP-RESTORE.md`.
+
+### Added
+- **Nightly off-droplet backup**: snapshot at 02:10 UTC via `compost-backup.timer` →
+  verify → `rclone` → **Cloudflare R2** → verify. Retention `daily/` 7 days, `weekly/` 28
+  days by **R2 lifecycle rules** (not script deletions, so a bug in the script cannot
+  destroy history). Two most recent snapshots kept locally for a fast restore.
+- Monitoring via healthchecks.io (period 1d, grace 3h). **The success ping is gated on the
+  object being verified present in R2** — size *and* md5 read back — not on the script
+  having run. A green check next to an empty bucket is the failure mode the design targets.
+- Mirrors of the script, systemd unit and timer in `deploy/pocketbase/backup/`. Secrets live
+  only in `/etc/compost-backup.env` (0600) — **never in this repo, which is public**.
+
+### Fixed
+Three real bugs, all found by running it rather than reading it:
+1. `SUMMARY="...$([ x ] && echo y)..."` — a false command substitution makes the *assignment*
+   non-zero, so `set -e` killed the script **after** the backup had already succeeded. Would
+   have sent a FAILURE alert on 6 nights in 7.
+2. `exit 1` does not fire an `ERR` trap, so every `FATAL:` validation guard aborted **without
+   pinging healthchecks at all** — the checks built to catch corruption could not report that
+   they had fired. Now an `EXIT` trap covers any non-zero exit.
+3. R2 returns **501 on the HEAD rclone issues after a successful PUT**; rclone's own retry
+   masked it. `--s3-no-head` plus our own size+md5 read-back replaces rclone's check.
+
+### Verified, not assumed
+- **The restore was tested end-to-end**: restored from an R2-downloaded archive into a
+  throwaway instance on port 8091 and diffed against live — 7 piles, 227 entries, every
+  entry id identical.
+- Corruption guards tested by constructing four bad archives and confirming each was
+  rejected; alerting tested by inducing four distinct failures.
+- The Sunday-only weekly path was **forced** (`FORCE_WEEKLY=1`, which can only turn the
+  weekly copy on) rather than waited for — that run exercised the `daily/+weekly/` summary
+  string, **the exact branch the `set -e` bug had made unreachable**.
+
+### Declined / unresolved
+- **PocketBase's built-in S3 backups**: enabling `backups.s3` does not *add* an offsite copy,
+  it **relocates** the backup filesystem — local backups stop entirely. Also a second reason
+  we could never upgrade off 0.22.21.
+- **DigitalOcean droplet snapshots**: nothing else on the box is irreplaceable, so ~$2.80/mo
+  would mostly have insured transient LivingSoil video.
+- **One failure remains unexplained.** A run aborted with `FATAL: archive does not contain
+  data.db` on an archive that demonstrably contained it. SIGPIPE/`pipefail`, a write race and
+  memory pressure were each investigated and ruled out; it did not reproduce in ~58 attempts.
+  The check was rewritten to remove the pipeline entirely, which is robust regardless of
+  cause, but the trigger is unidentified. Recorded rather than papered over.
+- **The R2 lifecycle rules cannot be verified from the droplet** — a bucket-scoped token gets
+  403 on `GetBucketLifecycle`. They were set in the dashboard and are taken on trust; the
+  script's object-count guard fails within ~10 days if the `daily/` rule stops working.
+
 ## [3.82] - 2026-07-20 — PRODUCTION
 
 Promotion of beta v3.81a. Tag `v3.82`. The only change from v3.80 is the demo-pile purge

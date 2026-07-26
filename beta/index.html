@@ -832,7 +832,7 @@ var PB_BASE_URL="https://api.compostlogger.com";
 // Single source of truth for the build version. Bump BUILD_VER on every change;
 // it appears on screen AND must match the CACHE string in sw.js. The "BETA" suffix
 // is added automatically when the app is served from a /beta/ path.
-var BUILD_VER="v3.83";
+var BUILD_VER="v3.84a";
 var APP_VERSION="FIELD LOGGER "+BUILD_VER+((location.pathname.indexOf("/beta/")>-1)?" BETA":"");
 var BANDS=[
   {min:131,max:149,hours:72,label:"Stage 1",color:"#f59e0b"},
@@ -3337,11 +3337,19 @@ function renderChart(sorted){
       var qty=(e.waterQty!=null)?(amt?" "+e.waterQty:String(e.waterQty)):"";
       var line2=(amt+qty).trim();
       var wshort=line2?("W "+line2):"W";
-      // Sit in the empty BOTTOM zone (anchor at bottom, lifted up so it isn't clipped) with
-      // a SOLID background so the dotted line is hidden behind the label and stays readable.
-      var yAdj=-60-(waterSeq%2)*55;waterSeq++;
+      // Sit in the empty BOTTOM zone, with a SOLID background so the dotted line is hidden
+      // behind the label and stays readable.
+      // POSITION IS A FRACTION OF PLOT HEIGHT, MEASURED UP FROM THE BOTTOM - never a pixel
+      // yAdjust. For a vertical line annotation the plugin's p1 is (x, bottom) and p2 is
+      // (x, top), so a percent position walks up from the bottom. The reason it must not be
+      // a pixel offset: calculateLabelPosition clamps the label into the chart area and THEN
+      // adds yAdjust, so any offset larger than the remaining plot height silently draws the
+      // label outside the plot - over the legend, or off the canvas entirely. With no
+      // yAdjust the clamp is the last word and that cannot happen. Guarded by
+      // test/g-chart-annotations.js; keep this in step with the PDF chart's copy.
+      var wpos=(waterSeq%2)?"26%":"12%";waterSeq++;
       turnAnnotations["water"+i]={type:"line",xMin:wx,xMax:wx,borderColor:"#3b82f6",borderWidth:2,borderDash:[2,2],
-        label:{display:true,content:wshort,position:"start",rotation:90,yAdjust:yAdj,backgroundColor:"#0e1c38",borderColor:"#3b82f6",borderWidth:1,color:"#93c5fd",font:{size:8},padding:2}};
+        label:{display:true,content:wshort,position:wpos,rotation:90,backgroundColor:"#0e1c38",borderColor:"#3b82f6",borderWidth:1,color:"#93c5fd",font:{size:8},padding:2}};
     }
   });
   // A dotted vertical gridline at EVERY calendar day across the pile's lifespan (not just
@@ -4674,14 +4682,19 @@ function exportPDF(){
                 ta["turn"+i]={type:"line",xMin:i,xMax:i,borderColor:"#f97316",borderWidth:1.5,label:{display:true,content:"TURN",position:"end",backgroundColor:"rgba(249,115,22,0.15)",color:"#c2410c",font:{size:7},padding:1,rotation:90}};
               }
               if(e.watered){
-                // Vertical "W Light/Medium/Heavy" label along the line, 2-level y-stagger
-                // so close waterings don't overprint — same idea as the on-screen chart.
+                // Vertical "W Light/Medium/Heavy" label along the line, 2-level stagger
+                // so close waterings don't overprint - same idea as the on-screen chart, and
+                // deliberately the SAME two percentages so the two charts cannot drift apart.
+                // Percent of plot height up from the bottom, never a pixel yAdjust - see the
+                // on-screen chart's comment for why. This canvas is a fixed 800x300 that also
+                // spends height on a legend and the "Day" axis title, so it is the path with
+                // the least room to spare.
                 var wamt=e.waterAmount?e.waterAmount.charAt(0).toUpperCase()+e.waterAmount.slice(1):"";
                 var wq=(e.waterQty!=null)?(wamt?" "+e.waterQty:String(e.waterQty)):"";
                 var wl2=(wamt+wq).trim();
                 var wshort=wl2?("W "+wl2):"W";
-                var wy=-34-(waterSeqPdf%2)*32;waterSeqPdf++;
-                ta["water"+i]={type:"line",xMin:i,xMax:i,borderColor:"#3b82f6",borderWidth:1.2,borderDash:[2,2],label:{display:true,content:wshort,position:"start",rotation:90,yAdjust:wy,backgroundColor:"#ffffff",borderColor:"#3b82f6",borderWidth:1,color:"#2563eb",font:{size:7},padding:1}};
+                var wpos=(waterSeqPdf%2)?"26%":"12%";waterSeqPdf++;
+                ta["water"+i]={type:"line",xMin:i,xMax:i,borderColor:"#3b82f6",borderWidth:1.2,borderDash:[2,2],label:{display:true,content:wshort,position:wpos,rotation:90,backgroundColor:"#ffffff",borderColor:"#3b82f6",borderWidth:1,color:"#2563eb",font:{size:7},padding:1}};
               }
             });
             return ta;

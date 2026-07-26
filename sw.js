@@ -1,4 +1,4 @@
-const CACHE = 'compost-logger-v3.83';
+const CACHE = 'compost-logger-v3.84a';
 const ASSETS = [
 '/compost-logger/',
 '/compost-logger/index.html',

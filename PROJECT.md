@@ -32,8 +32,10 @@ NOTE: prior to v3.77q the file was corrupted with smart/curly quotes and did not
 published and linked from the sign-in overlay and Settings. Carries everything in v3.82
 (PocketBase accounts, demo-pile purge fix). Drive still present and working (removal is
 Group G).
-**Live beta:** v3.83 — mirrors production; no line open. The next line opens at **v3.84a**
-and will ship as **v3.84**. Next up: Group G (Drive/GSI removal), deferred to ~July 27.
+**Live beta:** **v3.84a** (deployed July 26 2026) — water-label placement. **The iPad check
+FAILED: one of the two water labels is still not visible.** The build is live in beta only;
+**no fix has been applied** and the line does not promote. Diagnosis in the July 26 session
+log below. Next up: decide the water-label fix, then Group G (Drive/GSI removal).
 **Backend:** `https://api.compostlogger.com` (Caddy + Let's Encrypt on the DO box)
 **Domain:** compostlogger.com, registered on Cloudflare (July 20 2026)
 
@@ -365,6 +367,90 @@ Verify any rollback the same way as a build: extract the inline script and run
 > below from commit messages and diffs, with certainty levels marked. Three of them changed
 > compliance-relevant behaviour and are live in production — see that entry before touching
 > cycle-closing or extrapolation logic.
+
+### July 26 2026 (Claude Code) — v3.84a deployed, and its iPad check FAILED
+
+**No fix was applied. The session was stopped at the diagnosis deliberately.** Beta is
+`v3.84a`, production is untouched at `v3.83`, and the water-label defect is still live in
+beta. Everything below is a record for the next session to act on.
+
+#### What shipped, and what it did not fix
+
+`v3.84a` (built earlier, pushed today) replaced the water markers' pixel `yAdjust` with a
+percent-of-plot-height position on both the screen chart and the PDF. **All 108 checks passed,
+both inline scripts parsed, and the fix is genuinely present in the file.** It was pushed to
+beta only, verified serving live (`BUILD_VER="v3.84a"`, `sw.js` key `compost-logger-v3.84a`,
+production still `v3.83`), and then checked on iPad.
+
+**The check failed: one of the two water labels is still not visible.**
+
+#### Diagnosis — read the plugin source, arrived at the opposite conclusion
+
+Pulled `chartjs-plugin-annotation@3.0.1` via `npm pack` and read
+`calculateLabelPosition` / `adjustLabelCoordinate` directly. The finding contradicts the
+premise the fix was built on:
+
+1. **`adjustLabelCoordinate` DOES account for rotation.** `calculateLabelPosition` computes
+   `size = rotatedSize(width, height, rotation)` and passes `size.h` to the clamp. With
+   `yAdjust` removed, the clamp is the final word on `centerY`, so a label **cannot be drawn
+   outside the plot**. The plan's central claim is correct.
+2. **Therefore the missing label is not ejected — it is hidden.** At `rotation:90` a label's
+   vertical extent is its unrotated **text width** (`|w·sin90| + |h·cos90| = w`), so
+   `W Medium` at `font.size:8` with padding and border occupies roughly **40-50px of vertical
+   room**, not the ~12px its font size implies.
+3. **The stagger gap is smaller than the labels are tall.** `26% - 12% = 14` percentage points
+   — on a plot area of roughly 200px that is **~28px of separation for labels ~45px tall**.
+   They overlap by design, and both carry a **solid** `backgroundColor` (`#0e1c38` on screen,
+   `#ffffff` in the PDF), so the later annotation paints over the earlier one and one label
+   disappears entirely.
+4. **The clamp makes it worse, not better.** The `12%` level sits ~24px above the plot floor,
+   which is inside the clamp's own `padding + halfSize` zone, so it gets pushed *up* to
+   `bottom - padding - halfSize` — compressing the gap between the two levels further.
+
+So the fix removed one failure mode and installed another with an identical symptom. **The
+`74%`/`88%` swap written into the plan and TODO as the contingency would not have helped** —
+it has the same 14-point gap, so it would overlap in the top zone instead of the bottom.
+
+> **UNVERIFIED — this is a code-derived hypothesis, not a reproduction.** There is no browser
+> on the droplet and the visual symptom has never been reproduced here; both the original
+> defect and this diagnosis rest on reading the plugin plus one device report. **The
+> discriminating observation for the next session:** if the missing label is *underneath* the
+> visible one, the overlap diagnosis holds. If it is somewhere outside the plot — over the
+> legend, off the canvas — then finding (1) is wrong, the clamp is not doing what the source
+> says, and the whole analysis restarts. Ask for that detail before writing any code.
+
+#### The test suite proved the wrong property, and went green doing it
+
+`test/g-chart-annotations.js` asserts there is no `yAdjust` on a water label, that the
+percentages sit in the bottom half, that screen and PDF match, and that the plugin is pinned
+at 3.0.1. **Every one of those is still true on the broken build.** It was even
+mutation-tested against the v3.83 markup and 7 of 9 correctly failed there — so it is a
+working test of the property it tests. That property is just not the one that matters.
+
+This is the **third** consecutive instance of the same failure shape, and the pattern is now
+explicit enough to name: *a harness can only check that the code says what you meant; it
+cannot check that what you meant was right.* The demo-pile fixtures only covered local-only
+piles; the `file://` harnesses could not register a service worker; and now the annotation
+harness measures placement inputs rather than what a person sees. **Static assertions about a
+rendering property are self-confirming** — the next attempt at this needs either a real
+browser measuring the drawn boxes, or the acceptance that only the device settles it.
+
+#### Also done today (infrastructure, unrelated to the above)
+
+- **Three redundant July 21 objects deleted from R2 `daily/`.** The prefix held 9 objects, 4
+  of them manual runs from setup day. The script's retention guard aborts above 10, and the
+  arithmetic put it at **11 on the night of July 28** — four hours before the earliest object
+  became lifecycle-eligible. That would have fired a FAILURE alert on a backup that had
+  already succeeded and been verified in R2 (the guard sits *after* the upload), which is the
+  same false-alarm shape as the `set -e` bug from July 21. Deleted the three that existed only
+  in `daily/`; kept `compost-20260721-075122.zip`, which also exists in `weekly/`, so it can
+  serve as the lifecycle canary at zero risk. Count is now `daily=6 weekly=2`, both guards
+  PASS when checked with the script's own counting command.
+- **The kernel reboot happened** — box is on `6.8.0-136-generic`, up 3d 18h, all three
+  services back and `api.compostlogger.com` healthy. That TODO item is closed.
+- **Backups are green 5 nights running** (Jul 22-26) and **today's Sunday write was the first
+  real weekly one** — `daily/` and `weekly/` both verified by size and md5. The weekly
+  *trigger* is now tested, not just the weekly path.
 
 ### July 24 2026 (Claude Code) — planning session recorded: design principles and business direction
 
@@ -1057,12 +1143,28 @@ counter-intuitive and one of them contradicts a commit message in this repo.
   screen. It needs 2+ markers to show, because it is the second stagger level that runs out
   of room first.
 
-**The rule that follows:** express a marker label's vertical position as a **percent of plot
-height**, never a pixel `yAdjust`. With no `yAdjust` the clamp is the last word and ejection
-is structurally impossible, whatever the chart height, label length or legend row count.
-Enforced by `test/g-chart-annotations.js`, which also pins the plugin at 3.0.1 — the
-start/end orientation and percent support are version-specific, so a bump must force a
-re-read rather than silently moving every label.
+- **A rotated label's vertical extent is its unrotated text WIDTH, not its height.**
+  `calculateLabelPosition` computes `size = rotatedSize(width, height, rotation)`; at
+  `rotation:90` that is `|w·sin90| + |h·cos90| = w`. The clamp is then fed `size.h`, so it
+  correctly accounts for rotation — but it means a `W Medium` label occupies **~40-50px of
+  vertical room**, not the ~12px its font size suggests. Two stagger levels must therefore be
+  separated by more than the label's text width or they overlap, and with a solid
+  `backgroundColor` the later annotation simply paints over the earlier one.
+
+**The rule that follows — necessary, and NOT sufficient.** Express a marker label's vertical
+position as a **percent of plot height**, never a pixel `yAdjust`: with no `yAdjust` the clamp
+is the last word and *ejection* is structurally impossible, whatever the chart height, label
+length or legend row count. Enforced by `test/g-chart-annotations.js`, which also pins the
+plugin at 3.0.1 — the start/end orientation and percent support are version-specific, so a
+bump must force a re-read rather than silently moving every label.
+
+> **What that rule does not buy you, learned the hard way on July 26 2026.** The clamp
+> guarantees every label is *present inside the plot*. It does **not** guarantee two labels are
+> *distinguishable from each other* — and it actively works against that, because clamping
+> pushes a too-low label back up toward the one above it. `v3.84a` eliminated ejection and
+> shipped an overlap in its place, which on a device looks identical to the original bug: a
+> label you cannot see. **"Inside the plot" and "visible" are different properties, and only
+> the first one is testable from the desk.**
 
 ### Key functions
 - `buildCycles(entries)` — splits entries into cycles by turn entries. Turn entry is LAST in its cycle.

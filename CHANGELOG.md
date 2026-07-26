@@ -7,6 +7,47 @@ This project uses date-stamped `v3.XX` releases with letter sub-revisions
 (e.g. `v3.77q`). Beta builds ship from `/beta/`; production is promoted by copying
 `beta/index.html` to the repo-root `index.html`. `sw.js` is shared by both.
 
+## [3.84a] - 2026-07-26 — BETA (defective, does not promote)
+
+**Deployed to beta, checked on iPad, and the check FAILED.** One of the two water labels is
+still not visible. Production is unaffected at `v3.83`. **No fix has been applied** — the
+session was stopped at the diagnosis deliberately, so the defect is live in beta and this
+entry is the record of what is known.
+
+### Changed
+- Water-marker labels on **both** the screen chart and the PDF chart position themselves as a
+  **percent of plot height** (`12%` / `26%`, measured up from the bottom) instead of a pixel
+  `yAdjust` (`-60`/`-115` screen, `-34`/`-66` PDF). Keeping the two paths on identical values
+  so they cannot drift apart again.
+- `sw.js` cache key → `compost-logger-v3.84a`.
+
+### Fixed (genuinely, but it was not the whole defect)
+- **Labels can no longer be ejected from the plot.** `calculateLabelPosition` clamps the label
+  centre into the chart area and *then* adds `yAdjust`, so any pixel offset larger than the
+  remaining plot height silently drew the label over the legend or off the canvas. With no
+  `yAdjust` the clamp is the last word and that failure mode is structurally impossible.
+
+### Known broken
+- **One water label is invisible on a pile with 2+ waterings.** Diagnosed from the plugin
+  source (`npm pack chartjs-plugin-annotation@3.0.1`) as **overlap, not ejection**: at
+  `rotation:90` a label's vertical extent is its unrotated **text width** (~40-50px for
+  `W Medium` at `font.size:8`), while the stagger gap is `26% - 12% = 14` points ≈ ~28px on a
+  ~200px plot. The two labels overlap, and a **solid `backgroundColor`** means the later one
+  paints over the earlier. The clamp compresses the gap further by pushing the `12%` level up.
+- **The `74%`/`88%` contingency recorded in the plan is wrong** — same 14-point gap, so it
+  would overlap in the top zone instead. Do not apply it.
+- **Unverified**: the visual symptom has never been reproduced off-device. If the missing
+  label turns out to be *outside* the plot rather than underneath its neighbour, this
+  diagnosis is wrong and the analysis restarts.
+
+### Guarded (and the guard is the lesson)
+- New `test/g-chart-annotations.js` — 9 checks: no `yAdjust` on a water label, percentages in
+  the bottom half, screen and PDF identical, plugin pinned at 3.0.1. Mutation-tested against
+  the v3.83 markup, where 7 of 9 correctly fail. Suite: **108 checks across 6 suites**.
+- **All 108 passed on the broken build, and would pass through a bad fix.** The suite asserts
+  where each label is *placed*; the defect is whether a person can *see* it. Any fix here
+  needs a guard on the *separation between* labels, not on each label's position.
+
 ## [3.83] - 2026-07-22 — PRODUCTION
 
 **The privacy policy is published and reachable, which was a launch blocker.** Promotion of

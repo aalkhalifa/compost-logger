@@ -50,6 +50,31 @@ deleting objects. A bug in the script therefore cannot destroy history. The
 script only *counts* objects and aborts if `daily` leaves 1..10 or `weekly`
 leaves 0..6 — that is what catches a lifecycle rule that has silently stopped.
 
+> **The `1..10` guard assumes roughly one upload per day. Manual runs eat the
+> headroom, and the alert it produces is a lie.** Learned July 26 2026: four
+> manual runs on setup day (July 21) left `daily/` at 9 objects, which put the
+> nightly count on course to hit **11 on July 28** — hours before the oldest
+> object became lifecycle-eligible, so the rule could not drain it in time.
+>
+> Two properties make this worse than it sounds. The guard sits **after** the
+> upload and the R2 read-back verification, so it fires on a backup that has
+> *already succeeded and been verified* — the archive is safely in R2 and the
+> operator gets a FAILURE email. And because `exit 1` is caught by the `EXIT`
+> trap, healthchecks gets a `/fail` ping, so the dashboard goes red too. This is
+> the same false-alarm shape as the original `set -e` bug, and its real cost is
+> that it trains you to ignore the alert.
+>
+> **If you run this script by hand several times in one session — which the
+> admin-password rotation procedure explicitly tells you to do — check the
+> `daily/` count afterwards** and prune your own test objects. Never prune below
+> one object older than 7 days: that object is what proves the lifecycle rule is
+> still running, and if it also exists in `weekly/`, deleting it costs nothing.
+>
+> Pruning is a manual `rclone deletefile` against `daily/`; **the bucket has no
+> versioning, so a deletion is permanent.** Keep the guard bounds as they are —
+> widening them to accommodate scaffolding would blunt the one signal that
+> catches a stopped lifecycle rule.
+
 ---
 
 ## Restore

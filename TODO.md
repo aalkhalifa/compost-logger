@@ -1,10 +1,11 @@
 # Compost Logger — Task List
 
 > One source of truth for what's next.
-> Updated: July 22 2026
+> Updated: July 26 2026
 > **Production: v3.83** (July 22 2026) — privacy policy published and linked from sign-in
 > and Settings; carries v3.82's PocketBase accounts + demo-pile fix, Drive retained
-> **Beta: v3.83** — mirrors prod, no line open. Next line opens at `v3.84a`, ships as `v3.84`
+> **Beta: `v3.84a`** — water-label placement, deployed July 26. **iPad check FAILED, defect
+> still live in beta, no fix applied.** Does not promote. Ships as `v3.84` once fixed
 > Backend: https://api.compostlogger.com (stable, TLS, CORS locked)
 > Versioning: **beta always has a letter, production never does**. A line opens at `v3.84a` and ships as `v3.84` — no gaps.
 
@@ -31,7 +32,37 @@ still works.**
   snapshot, plus `sites`/`recipes`/`ingHist`/units/settings all unchanged. A later sync
   stayed clean, which is the case that matters since the original bug minted a duplicate on
   every sign-in. **Promoted to production as v3.82.**
-- [ ] **v3.84a — water-label placement, BUILT, AWAITING iPAD CHECK (July 26 2026).** Water
+- [ ] **🔴 v3.84a — water labels: DEVICE CHECK FAILED July 26 2026. Diagnosed, NOT fixed.**
+  Deployed to beta and checked on iPad: **one of the two water labels is still not visible.**
+  Production is unaffected (`v3.83`); the defect is live in beta only. **Nothing was changed
+  in response — the session was stopped at the diagnosis on purpose.**
+
+  **Diagnosis (from reading `chartjs-plugin-annotation@3.0.1` via `npm pack`, not from the
+  symptom).** The percent fix worked as designed and the label is *not* ejected —
+  `calculateLabelPosition` feeds the clamp `rotatedSize(...).h`, so with no `yAdjust` a label
+  cannot leave the plot. The label is **hidden, not missing**:
+  - At `rotation:90` a label's vertical extent is its unrotated **text width** — `W Medium` at
+    `font.size:8` is **~40-50px tall**, not the ~12px the font size suggests.
+  - The stagger gap is `26% - 12% = 14` points ≈ **~28px on a ~200px plot** — smaller than the
+    labels are tall, so they overlap, and a **solid `backgroundColor`** means the later
+    annotation paints over the earlier one.
+  - The clamp then **compresses the gap further**: the `12%` level is inside its own
+    `padding + halfSize` zone and gets pushed up toward the `26%` one.
+
+  **⚠️ The `74%`/`88%` contingency in the plan is WRONG — do not apply it.** It carries the
+  same 14-point gap and would overlap in the top zone instead of the bottom. Scratch it.
+
+  **Before writing any fix, get one observation:** is the missing label *underneath* the
+  visible one (overlap — diagnosis holds), or somewhere outside the plot / over the legend
+  (clamp is not behaving as the source says — the whole analysis restarts)? This has not been
+  reproduced anywhere but the device, so that detail is the gate.
+
+  **`test/g-chart-annotations.js` is green on the broken build and will stay green through a
+  bad fix.** It asserts no `yAdjust`, percentages in the bottom half, screen/PDF parity, and
+  the 3.0.1 pin — all true right now. Whatever the fix is, the guard needs to test *separation
+  between labels*, not just where each one is placed. See the note in Standing notes.
+
+- [x] ~~**v3.84a — water-label placement, BUILT, AWAITING iPAD CHECK (July 26 2026).**~~ Water
   markers on the chart placed their rotated `W Light/Medium/Heavy` label with a pixel
   `yAdjust`. In chartjs-plugin-annotation 3.0.1 the clamp that keeps a label inside the plot
   (`adjustLabelCoordinate`) runs **before** `yAdjust` is added and never sees it, so any
@@ -45,11 +76,16 @@ still works.**
   there, each naming the cause. Suite is now **108 checks across 6 suites**.
   **Check on iPad Safari on a pile with 2+ waterings:** both stagger levels fully inside the
   plot, portrait and landscape, FIT and EXPAND, **and in a generated PDF** (the 800x300 PDF
-  canvas is the tightest for vertical room). **If the labels appear at the *top* instead,
-  swap the two percentages to `74%`/`88%`** — that would mean the plugin's start/end
-  orientation was read backwards. The plugin behaviour this rests on is recorded in
-  PROJECT.md > Architecture Notes > *Chart annotations*; the approved change list, including
-  the alternatives rejected on sequencing, is in `docs/plans/2026-07-26-v3.84a-water-labels.md`.
+  canvas is the tightest for vertical room). ~~**If the labels appear at the *top* instead,
+  swap the two percentages to `74%`/`88%`**~~ — **that contingency was wrong, see the open
+  item above.** The plugin behaviour this rests on is recorded in PROJECT.md > Architecture
+  Notes > *Chart annotations*; the approved change list, including the alternatives rejected
+  on sequencing, is in `docs/plans/2026-07-26-v3.84a-water-labels.md`.
+
+  **Outcome: the check was done July 26 and FAILED.** Kept here because the reasoning that
+  led to this build is still the best account of *why* the pixel `yAdjust` had to go — that
+  part was right, and the fix genuinely closed the ejection failure mode. It just was not the
+  whole defect. Superseded by the open item above.
 - [ ] **Group G — Drive/GSI removal, deferred to ~July 27 2026.** Now that production runs
   on PocketBase, Drive is the fallback for anyone who has not migrated. Let it sit a week
   before deleting it.
@@ -129,18 +165,38 @@ still works.**
   Both read the same path so rotation stays a one-file change, but run
   `/usr/local/bin/compost-backup.sh` by hand afterwards to confirm — a mistake here
   breaks backups as well as the runbook snippets.
-- [ ] **Watch the first unattended backup runs.** Everything on July 21 was manually
-  triggered, so the timer itself is the one untested link. Check after **July 22 02:10
-  UTC** (`journalctl -u compost-backup.service -n 40`) that it fired on schedule, and
-  again after **Sunday July 26**, which is the first *real* weekly write — the weekly
-  path itself is already tested via `FORCE_WEEKLY=1`, but not its Sunday trigger.
-  Silence plus a green healthchecks page means it worked.
+- [x] **Watch the first unattended backup runs — DONE July 26 2026.** Five clean unattended
+  runs, **Jul 22-26**, no gaps and no alerts. Today's 02:10 run was the **first real Sunday
+  weekly write** (as opposed to July 21's `FORCE_WEEKLY=1` rehearsal): it uploaded to
+  `daily/` *and* `weekly/`, both verified by size and md5 against the local snapshot. The
+  timer trigger and the Sunday branch are now both exercised in production, which closes the
+  last untested link in the backup chain.
 - [ ] **Confirm the R2 lifecycle rules are actually expiring objects.** They were set in
   the Cloudflare dashboard (`daily/` 7d, `weekly/` 28d) but **cannot be verified from the
-  droplet** — a bucket-scoped token gets 403 on `GetBucketLifecycle`. Around **July 29
-  2026**, check that `daily/` has stabilised at 7 objects rather than continuing to grow.
-  The script's count guard aborts the run if `daily` exceeds 10, so a silent failure
-  surfaces on its own — but it surfaces as a *failed backup*, which is worth pre-empting.
+  droplet** — a bucket-scoped token gets 403 on `GetBucketLifecycle`.
+  **The check is now a single object rather than a count.** `compost-20260721-075122.zip` was
+  deliberately kept in `daily/` on July 26 as a canary; it becomes lifecycle-eligible at
+  **~06:29 UTC on July 28**. An identical copy sits in `weekly/` under the 28-day rule, so
+  losing it costs nothing.
+  - **Gone from `daily/` but still in `weekly/` after July 28** → both rules work and are
+    correctly scoped per-prefix. Close this item.
+  - **Still in `daily/` on July 29** → the `daily/` rule is not running. Investigate in the
+    Cloudflare dashboard before the count climbs back into the guard.
+  This is a cleaner signal than the original "has `daily/` stabilised at 7" test, which was
+  unreadable while the prefix was still full of setup-day objects.
+- [x] **R2 `daily/` pruned July 26 2026 — three setup-day objects deleted.** The prefix held
+  **9** objects, four of them manual runs from July 21 (`062951`, `063716`, `065102`,
+  `075122`). The script's guard aborts above 10, so the count was headed for **11 on the
+  night of July 28** — about four hours *before* the earliest object became lifecycle-eligible.
+  Because the guard sits **after** the upload and R2 verification, that would have fired a
+  FAILURE alert on a backup that had already succeeded: the same false-alarm shape as the
+  `set -e` bug from July 21, and the kind that teaches you to ignore the alert.
+  Deleted the three that existed **only** in `daily/`; kept `075122` because `weekly/` holds
+  an identical copy. Verified afterwards with the script's own counting command:
+  `daily=6 weekly=2`, both guards PASS. Projection: Jul 27 → 7, Jul 28 → 8, then expiries
+  start. **R2 has no versioning on this bucket, so those three are permanently gone** — they
+  were byte-equivalent snapshots of the same 442 KB vault taken minutes apart, superseded by
+  five newer verified backups and by the `weekly/` copy of the same day.
 - [ ] **Stale code comment: the freeze cap says 8h, the code does 24h.** `cappedNow()`
   caps at 24h (raised in v3.79d) but the comment above `computeIndependentStages` still
   says "capped at 8h past that entry", in **both** `index.html` and `beta/index.html`.
@@ -179,10 +235,12 @@ still works.**
   a fallback. Once the domain has proven itself, `systemctl disable --now
   cloudflared-pocketbase` closes a second public path in. Its hostname still rotates on
   restart, so it is break-glass only, not a second endpoint.
-- [ ] **Pending kernel upgrade on the box** (running 6.8.0-124, expects 6.8.0-136). A
-  reboot is much safer now that the backend URL no longer depends on the tunnel, but it
-  *will* rotate the tunnel's fallback hostname. Verify `api.compostlogger.com` comes back
-  after any reboot; all three services are `enabled`.
+- [x] **Pending kernel upgrade on the box — DONE, confirmed July 26 2026.** Box is running
+  **6.8.0-136-generic**, up 3d 18h (so the reboot landed ~July 22). Verified after the fact:
+  `pocketbase`, `caddy` and `cloudflared-pocketbase` are all active, and
+  `api.compostlogger.com` returns health 200 over TLS — the `enabled` units did their job.
+  Note the tunnel's fallback hostname **will have rotated**, as expected; it is break-glass
+  only, so nothing depends on it until someone needs it.
 
 - [x] **Nightly off-droplet backups — DONE July 21 2026.** The vault had **no backup of
   any kind** until this date. Now: PocketBase snapshot API at 02:10 UTC -> verified
@@ -200,9 +258,19 @@ still works.**
 
 ### Standing notes
 
-- **Run `./test/run-all.sh` before and after any change to sync/merge logic.** Five suites,
-  94 checks, no network or browser needed. `test/README.md` says what each one protects —
+- **Run `./test/run-all.sh` before and after any change to sync/merge logic.** Six suites,
+  **108 checks**, no network or browser needed. `test/README.md` says what each one protects —
   and, importantly, documents how they have given false confidence before.
+- **A green suite has now given false confidence three times, in the same shape each time.**
+  The demo-pile fixtures were only ever local-only, so they never exercised the branch that
+  stamped `lastModified`; the `file://` harnesses could not register a service worker, so the
+  caching bug was invisible to all of them; and `g-chart-annotations.js` asserts where a label
+  is *placed* while the defect is what a person can *see*. All three were green, all three
+  were mutation-tested, all three were testing the property the author already believed.
+  **The generalisation: a harness checks that the code says what you meant. It cannot check
+  that what you meant was right.** For anything whose failure mode is visual or
+  platform-dependent, the device is not a formality on top of the suite — it is the only
+  instrument that measures the thing you actually care about.
 - **Group G will heavily edit `mergeCloudData`.** `test/c-merge-equivalence.js` is the
   guard: it proves the shared merge still matches the pre-extraction Drive code. Once Drive
   is deleted that suite becomes meaningless and should be **removed in the same commit**,

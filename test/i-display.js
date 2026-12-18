@@ -21,8 +21,17 @@ let js='';
 // ---- fake DOM ----
 const writes=[];
 const elements={};
-function fakeCtx(){return {fillRect(){},drawImage(){},fillText(){},measureText(){return {width:10};},
-  save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},fill(){},clearRect(){}};}
+// Recording 2d context: every call is logged with the fillStyle in force at the time.
+const ctxLog=[];
+function fakeCtx(owner){
+  const c={fillStyle:"#000000"};
+  ["fillRect","drawImage","fillText","save","restore","beginPath","moveTo","lineTo","stroke","fill","clearRect"].forEach(function(n){
+    c[n]=function(){ctxLog.push({ctx:c,owner:owner,op:n,args:Array.prototype.slice.call(arguments),fillStyle:c.fillStyle});};
+  });
+  c.measureText=function(){return {width:10};};
+  return c;
+}
+const canvases=[];
 function mkEl(id){
   const store={innerHTML:"",textContent:"",value:"",style:{},className:"",id:id||"",
     children:[],clientWidth:600,scrollWidth:600,scrollLeft:0,width:600,height:300};
@@ -32,17 +41,18 @@ function mkEl(id){
     addEventListener(){},removeEventListener(){},setAttribute(){},getAttribute(){return null;},
     removeAttribute(){},querySelector(){return null;},querySelectorAll(){return [];},
     closest(){return null;},focus(){},blur(){},click(){},select(){},scrollIntoView(){},
-    getContext(){return fakeCtx();},getBoundingClientRect(){return {top:0,left:0,width:600,height:300};},
+    getContext(){return fakeCtx(self);},getBoundingClientRect(){return {top:0,left:0,width:600,height:300};},
     toDataURL(type){return "data:"+(type||"image/png")+";base64,AAAA";},
   };
-  return new Proxy(el,{
+  const self=new Proxy(el,{
     get(t,k){if(k in t)return t[k];return store[k];},
     set(t,k,v){if(k==="innerHTML")writes.push({id:id,html:String(v)});store[k]=v;return true;},
   });
+  return self;
 }
 const document={
   getElementById(id){if(!elements[id])elements[id]=mkEl(id);return elements[id];},
-  createElement(tag){return mkEl("<"+tag+">");},
+  createElement(tag){const e=mkEl("<"+tag+">");if(tag==="canvas")canvases.push(e);return e;},
   querySelector(){return null;},querySelectorAll(){return [];},
   addEventListener(){},body:mkEl("body"),documentElement:mkEl("html"),visibilityState:"visible",
 };
@@ -109,7 +119,7 @@ function setPiles(ps,activeId){
   vm.runInContext("tempUnit='F';piles=__piles;sites=[];activeId=__aid;",sandbox);
 }
 function runPDF(pile){
-  pdf.texts=[];pdf.images=[];pdf.saved=false;charts.length=0;timers=[];
+  pdf.texts=[];pdf.images=[];pdf.saved=false;charts.length=0;timers=[];ctxLog.length=0;canvases.length=0;
   setPiles([pile],pile.id);
   vm.runInContext("exportPDF();",sandbox);
   const q=timers;timers=[];q.forEach(function(fn){fn();});   // the chart tick
@@ -225,6 +235,35 @@ t("PDF chart placed at the export canvas's true aspect ratio (800x300)",function
   if(!a)throw new Error("no chart image");
   const ratio=a[5]/a[4];
   if(Math.abs(ratio-300/800)>0.002)throw new Error("height/width "+ratio.toFixed(4)+" (want 0.375)");
+});
+t("PDF chart is flattened: white full-canvas fill, THEN the chart drawn at 0,0",function(){
+  // A JPEG has no alpha: without the white fill the transparent background turns black.
+  // Size the export canvas like Chart.js would at devicePixelRatio 2 before the tick runs.
+  pdf.texts=[];pdf.images=[];pdf.saved=false;charts.length=0;timers=[];ctxLog.length=0;canvases.length=0;
+  setPiles([demoPile()],"demo");
+  vm.runInContext("exportPDF();",sandbox);
+  const exportCanvas=charts.filter(function(c){return c.config&&c.config.options&&c.config.options.responsive===false;})[0].canvas;
+  exportCanvas.width=1600;exportCanvas.height=600;
+  const q=timers;timers=[];q.forEach(function(fn){fn();});
+  const draw=ctxLog.filter(function(l){return l.op==="drawImage"&&l.args[0]===exportCanvas;})[0];
+  if(!draw)throw new Error("export chart never drawn onto a flattening canvas");
+  eq(draw.args[1],0,"drawImage x");eq(draw.args[2],0,"drawImage y");
+  const flat=draw.owner;
+  const fill=ctxLog.filter(function(l){return l.ctx===draw.ctx&&l.op==="fillRect";})[0];
+  if(!fill)throw new Error("no fillRect on the flattening canvas");
+  eq(String(fill.fillStyle).toLowerCase(),"#ffffff","fillStyle at fillRect");
+  if(ctxLog.indexOf(fill)>ctxLog.indexOf(draw))throw new Error("white fill painted OVER the chart");
+  eq(fill.args.join(","),"0,0,1600,600","fillRect covers the canvas sized from exportCanvas");
+  if(canvases.indexOf(flat)<0)throw new Error("flattening canvas not created by the app");
+  if(!pdf.saved)throw new Error("exportPDF did not reach doc.save()");
+});
+t("PDF export frees both canvases (width/height 0) after use",function(){
+  runPDF(demoPile());
+  const exportCanvas=charts.filter(function(c){return c.config&&c.config.options&&c.config.options.responsive===false;})[0].canvas;
+  const flat=ctxLog.filter(function(l){return l.op==="drawImage";})[0].owner;
+  [["export",exportCanvas],["flattening",flat]].forEach(function(p){
+    if(p[1].width!==0||p[1].height!==0)throw new Error(p[0]+" canvas still "+p[1].width+"x"+p[1].height);
+  });
 });
 t("PDF embeds each image once (banner + chart)",function(){
   const r=runPDF(demoPile());

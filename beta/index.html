@@ -4174,14 +4174,18 @@ function deleteEntry(){
   });
 }
 
-// Spreadsheet formula injection guard. A TEXT cell starting with = + - @ tab or CR is run
-// as a formula by Excel/Sheets/Numbers (e.g. a note of =HYPERLINK(...)), so it gets a
-// leading single quote, which those apps treat as "this is text". Numbers, including
-// negative temperatures and numeric strings like "-5", are left alone so they stay numbers.
+// Spreadsheet formula injection guard + RFC 4180 quoting for one CSV cell.
+// Numbers (and numeric strings like "-5", e.g. negative temperatures) stay bare numbers.
+// Text: CR/LF become a space (a newline in a note used to start a new ROW, whose first
+// cell could then be a formula), a leading = + - @ or tab gets a single quote so
+// Excel/Sheets/Numbers treat it as text, and the cell is wrapped in double quotes with
+// inner quotes doubled, so commas no longer need replacing.
 function csvSafeCell(v){
   if(typeof v!=="string")return v;
   if(/^-?\d+(\.\d+)?$/.test(v))return v;
-  return /^[=+\-@\t\r]/.test(v)?"'"+v:v;
+  v=v.replace(/[\r\n]+/g," ");
+  if(/^[=+\-@\t]/.test(v))v="'"+v;
+  return '"'+v.replace(/"/g,'""')+'"';
 }
 function exportCSV(){
   document.getElementById("export-menu").classList.add("hidden");
@@ -4194,7 +4198,7 @@ function exportCSV(){
       e.ambient||"",e.ambient!=null?toC(e.ambient):"",e.core1||"",e.core2||"",e.core3||"",
       e.core1!=null?toC(e.core1):"",e.core2!=null?toC(e.core2):"",e.core3!=null?toC(e.core3):"",
       e.moisture||"",e.turned?"YES":"",band?band.label:"",
-      (e.notes||"").replace(/,/g,";")]);
+      e.notes||""]);
   });
   var csv=rows.map(function(r){return r.map(csvSafeCell).join(",");}).join("\n");
   var a=document.createElement("a");

@@ -209,7 +209,23 @@ t("toast message is set as text, not markup",function(){
 });
 
 // ---- spreadsheet formula injection (CSV export) ----
-t("CSV export: formula-leading text cells are neutralised, numbers stay numbers",function(){
+// Minimal RFC 4180 reader: returns rows of {v: value, q: wasQuoted}.
+function readCSV(text){
+  const rows=[];let row=[],cell="",q=false,inQ=false,i=0;
+  for(;i<text.length;i++){
+    const c=text[i];
+    if(inQ){
+      if(c==='"'){if(text[i+1]==='"'){cell+='"';i++;}else inQ=false;}
+      else cell+=c;
+    }else if(c==='"'&&cell===""){inQ=true;q=true;}
+    else if(c===","){row.push({v:cell,q:q});cell="";q=false;}
+    else if(c==="\n"||c==="\r"){row.push({v:cell,q:q});rows.push(row);row=[];cell="";q=false;if(c==="\r"&&text[i+1]==="\n")i++;}
+    else cell+=c;
+  }
+  row.push({v:cell,q:q});rows.push(row);
+  return rows;
+}
+t("CSV export: formula and newline injection neutralised, text quoted, numbers bare",function(){
   setState();
   let blobs=[];
   sandbox.Blob=function(parts){blobs.push(parts.join(""));};
@@ -217,21 +233,30 @@ t("CSV export: formula-leading text cells are neutralised, numbers stay numbers"
     "piles[2].entries=[{id:'e1',ts:new Date(Date.now()-7200000).toISOString(),date:'@SUM(A1)',time:'+1+1',"+
     "ambient:-5,core1:140,core2:-3.5,core3:150,moisture:50,turned:false,notes:'=HYPERLINK(\"http://x\",\"y\")'},"+
     "{id:'e2',ts:new Date(Date.now()-3600000).toISOString(),date:'2026-01-02',time:'09:00',"+
-    "ambient:'-7',core1:141,core2:142,core3:143,moisture:51,turned:true,notes:'-cmd|calc'}];"+
+    "ambient:'-7',core1:141,core2:142,core3:143,moisture:51,turned:true,notes:'ok, fine\\n=cmd|calc\\r\\n-2+3'}];"+
     "exportCSV();",sandbox);
   if(blobs.length!==1)throw new Error("exportCSV produced "+blobs.length+" files");
-  const rows=blobs[0].split("\n").map(function(r){return r.split(",");});
+  const rows=readCSV(blobs[0]);
+  // Newlines inside a note must not create extra rows: header + 2 entries, all 15 wide.
+  if(rows.length!==3)throw new Error("expected 3 CSV rows, got "+rows.length+" - a newline in a note split a row");
+  rows.forEach(function(r,ri){if(r.length!==15)throw new Error("row "+ri+" has "+r.length+" cells, expected 15");});
   const bad=[];
   rows.slice(1).forEach(function(r,ri){r.forEach(function(c,ci){
-    if(/^[=+@\t\r]/.test(c))bad.push("row "+(ri+1)+" col "+(ci+1)+": "+c);
-    if(/^-/.test(c)&&!/^-?\d+(\.\d+)?$/.test(c))bad.push("row "+(ri+1)+" col "+(ci+1)+": "+c);
+    const at="row "+(ri+1)+" col "+(ci+1)+": "+c.v;
+    if(/[\r\n]/.test(c.v))bad.push(at+" (contains a newline)");
+    if(/^[=+@\t\r]/.test(c.v))bad.push(at);
+    if(/^-/.test(c.v)&&!/^-?\d+(\.\d+)?$/.test(c.v))bad.push(at);
+    if(!c.q&&c.v!==""&&!/^-?\d+(\.\d+)?$/.test(c.v))bad.push(at+" (text cell not quoted)");
   });});
-  if(bad.length)throw new Error("formula cells exported: "+bad.join(" | "));
-  // Negative numbers must survive as numbers, not quoted text.
-  if(rows[1][3]!=="-5")throw new Error("negative ambient changed: "+rows[1][3]);
-  if(rows[1][6]!=="-3.5")throw new Error("negative core changed: "+rows[1][6]);
-  if(rows[2][3]!=="-7")throw new Error("numeric-string ambient changed: "+rows[2][3]);
-  if(rows[1][1]!=="'@SUM(A1)"||rows[2][14]!=="'-cmd|calc")throw new Error("expected quote prefix, got "+rows[1][1]+" / "+rows[2][14]);
+  if(bad.length)throw new Error("unsafe cells exported: "+bad.join(" | "));
+  // Numbers stay bare numbers, negatives included.
+  if(rows[1][3].v!=="-5"||rows[1][3].q)throw new Error("negative ambient changed: "+JSON.stringify(rows[1][3]));
+  if(rows[1][6].v!=="-3.5"||rows[1][6].q)throw new Error("negative core changed: "+JSON.stringify(rows[1][6]));
+  if(rows[2][3].v!=="-7"||rows[2][3].q)throw new Error("numeric-string ambient changed: "+JSON.stringify(rows[2][3]));
+  if(rows[1][1].v!=="'@SUM(A1)")throw new Error("expected quote prefix, got "+rows[1][1].v);
+  // Quoting preserves commas and quotes instead of mangling them.
+  if(rows[1][14].v!=="'=HYPERLINK(\"http://x\",\"y\")")throw new Error("formula note not preserved/neutralised: "+rows[1][14].v);
+  if(rows[2][14].v.indexOf("ok, fine")!==0)throw new Error("comma in note was not preserved: "+rows[2][14].v);
 });
 
 // Photo scan: notes/confidence/values come back from an external API. Async, so it runs

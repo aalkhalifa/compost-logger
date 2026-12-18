@@ -6,7 +6,9 @@
 > and Settings; carries v3.82's PocketBase accounts + demo-pile fix, Drive retained
 > **Beta: `v3.84b`** — BUILT on branch `claude/v3.84-safety`, **not yet deployed**: single-letter
 > water labels (fixes v3.84a's overlap), XSS escaping, CSV formula guard, SW/manifest relative
-> paths, privacy back button. **iPad check pending.** Live beta is still `v3.84a` until it is pushed.
+> paths, privacy back button, retired `beta/sw.js`. **iPad check pending.** Live beta is still
+> `v3.84a` until it is pushed. **Pushing also changes the shared root `sw.js`, `manifest.json`
+> and `privacy.html` for production users immediately** (accepted, low risk; see CHANGELOG).
 > Ships as `v3.84` once the device check passes
 > Backend: https://api.compostlogger.com (stable, TLS, CORS locked)
 > Versioning: **beta always has a letter, production never does**. A line opens at `v3.84a` and ships as `v3.84` — no gaps.
@@ -122,6 +124,9 @@ still works.**
     (root and beta copies, byte-identical; falls back to the href with no history or a
     cross-origin referrer). **Still needs the iPad standalone-PWA check**; if bfcache does
     not restore the form, drop it and leave the limitation accepted. See Operational.
+    **If BACK TO APP still reloads, try removing `target="_blank"` on the two in-app privacy
+    links** (sign-in overlay and Settings > ABOUT): a new tab has `history.length` 1, so
+    `history.back()` never runs and the fallback link reloads the app.
   - [x] **The stale 8h/24h freeze-cap comment** — DONE in `v3.84b` for `beta/index.html`
     (four comments said 8h). Production `index.html` picks it up on promotion.
 
@@ -169,6 +174,10 @@ still works.**
 - [x] **CSV formula injection** — DONE in `v3.84b`: text cells starting with `= + - @`
   tab/CR are quote-prefixed; numbers untouched.
 - [x] **JSON export `exportVersion` hardcoded `v3.77q`** — now `BUILD_VER` (`v3.84b`).
+- [x] **Stale `beta/sw.js` (v3.77p) served `api.compostlogger.com` responses cache-first** on
+  devices that registered it before v3.78a — retired in `v3.84b` as a self-unregistering
+  worker. **Its `KEEP` key must be bumped with the root `CACHE` key on every deploy**
+  (`test/sw-cache-policy.js` fails if they drift).
 - [ ] **Anthropic API key lives in `localStorage` and is sent from the browser**
   (`anthropic-dangerous-direct-browser-access`). Any XSS reads it; the escaping above
   closes the known paths. Longer term, proxy the photo scan through the backend so the key

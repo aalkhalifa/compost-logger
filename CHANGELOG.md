@@ -10,9 +10,16 @@ This project uses date-stamped `v3.XX` releases with letter sub-revisions
 ## [3.84b] - 2026-12-18 — BETA (built, not deployed; iPad check pending)
 
 **Fixes v3.84a's hidden water label, and closes a class of XSS.** Built on branch
-`claude/v3.84-safety`; production is unaffected at `v3.83`. Nothing promotes before the iPad
-check: a pile with 2+ waterings in portrait and landscape, FIT and EXPAND, **and a generated
-PDF**, plus the privacy page's BACK TO APP from the installed PWA.
+`claude/v3.84-safety`. Production's **app** stays `v3.83` (root `index.html` is untouched),
+but **production users are not wholly unaffected**: `sw.js`, `manifest.json` and
+`privacy.html` live at the repo root and are shared by both channels, so pushing this branch
+changes them for production users at once — a new service worker installs and refreshes the
+cache, the precache now actually runs, the manifest's `start_url`/`scope` become relative
+(same resolved URL on GitHub Pages), and the privacy page's BACK TO APP behaves differently.
+**Accepted as low risk:** the SW keeps the same network-first policy, and the back button
+falls back to the old link. Nothing promotes before the iPad check: a pile with 2+ waterings
+in portrait and landscape, FIT and EXPAND, **and a generated PDF**, plus the privacy page's
+BACK TO APP from the installed PWA.
 
 ### Fixed
 - **Water labels overlapped (v3.84a).** The label is now a single letter — **L / M / H**
@@ -21,7 +28,8 @@ PDF**, plus the privacy page's BACK TO APP from the installed PWA.
   ~45-60px for `W Medium 5`. The stagger moved from `12%`/`26%` to **`10%`/`28%`**: ~32px
   apart on the tightest plot (the 800x300 PDF, ~180px), more than twice a label's extent, and
   the lower level sits clear of the plugin's clamp zone. A key under the screen chart and under
-  the PDF chart image spells the letters out. The water **quantity is no longer drawn on the
+  the PDF chart image spells the letters out (and W = amount not recorded); both appear only
+  when the pile has at least one watering. The water **quantity is no longer drawn on the
   chart**; the entries table now shows the amount letter and quantity beside the 💧
   droplet (e.g. `💧 M 20`, escaped), and the PDF tables show them as before.
 - **XSS.** Pile, site, recipe, ingredient and entry fields — typed, imported from CSV / Excel /
@@ -32,8 +40,15 @@ PDF**, plus the privacy page's BACK TO APP from the installed PWA.
   pile **id** instead of its name, which used to break out of the attribute on a `"`, and
   `addToCalendar` strips CR/LF from the name so it cannot inject ICS fields. Ingredient
   suggestions carry their value in `data-v`. `showToast` sets its message as text.
-- **CSV export formula injection.** Text cells starting with `=`, `+`, `-`, `@`, tab or CR
-  get a leading `'`. Numbers, including negative temperatures, are untouched.
+- **CSV export formula injection.** Text cells have CR/LF replaced by a space (a newline in a
+  note used to start a new row, whose first cell could be a formula, and multi-line notes
+  corrupted rows), get a leading `'` if they start with `=`, `+`, `-`, `@` or tab, and are
+  quoted per RFC 4180 — so commas in notes are kept instead of being swapped for `;`.
+  Numbers, including negative temperatures, stay bare.
+- **`beta/sw.js`, the pre-v3.78a beta worker, is retired.** Devices that registered it still
+  had it controlling `/beta/`, serving cross-origin responses — `api.compostlogger.com`
+  included — cache-first. It is now a self-unregistering worker: it deletes every cache but
+  the root worker's, unregisters, and reloads open `/beta/` pages under the root worker.
 - **The service-worker precache never worked.** `sw.js` listed `/compost-logger/icon-192.png`,
   which does not exist, and `addAll()` is all-or-nothing — so every install cached nothing.
   `ASSETS` are now relative to `sw.js` and the missing icon is gone, which is also what lets
@@ -55,11 +70,14 @@ PDF**, plus the privacy page's BACK TO APP from the installed PWA.
   label extent** on the tightest plot, and that the lower level clears the clamp zone. Fails
   on v3.84a, and on the old text with the new gap. This is the property v3.84a lacked.
 - New `test/h-escaping.js` (19) loads the whole inline script into a Node `vm` with a
-  recording fake DOM, fills every user/import/AI field with payloads, renders 15 views plus the
-  photo-scan success and error paths, and parses every `innerHTML` write. 17 of 18 XSS checks
-  fail on v3.84a; targeted mutations each fail. Plus one CSV formula-injection check.
-- `test/sw-cache-policy.js` (now 17) checks every precache entry is relative and exists.
-- Suite: **135 checks across 7 suites.**
+  recording fake DOM, gives every user/import/AI field a distinct payload plus a combined
+  attribute-and-JS breakout payload, renders 15 views plus the photo-scan success and error
+  paths, and parses every `innerHTML` write. 18 of 18 XSS checks fail on v3.84a; targeted
+  mutations each fail. Plus one CSV check that parses the export per RFC 4180 (row count,
+  width, quoting, newline and formula neutralisation, negatives bare).
+- `test/sw-cache-policy.js` (now 22) checks every precache entry is relative and exists, and
+  that the retired `beta/sw.js` only removes itself and keeps the root cache key in step.
+- Suite: **140 checks across 7 suites.**
 
 ## [3.84a] - 2026-07-26 — BETA (defective, does not promote)
 

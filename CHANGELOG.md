@@ -7,6 +7,48 @@ This project uses date-stamped `v3.XX` releases with letter sub-revisions
 (e.g. `v3.77q`). Beta builds ship from `/beta/`; production is promoted by copying
 `beta/index.html` to the repo-root `index.html`. `sw.js` is shared by both.
 
+## [3.85a] - 2026-12-18 — BETA (built, not deployed; device check pending)
+
+**Display fixes and a much smaller PDF.** Built on branch `claude/v3.85a` from `main`
+(v3.84b). Production's app stays `v3.83` (root `index.html` untouched). The root `sw.js`
+cache key changes, which is shared with production (installs a new worker; same policy).
+No change to the biological model, stage logic, PFRP math or `complianceTemp()`.
+
+### Fixed
+- **PDF said "Thermophilic started: not yet thermophilic" under a PFRP PASS.** KEY METRICS
+  read only the *current* cycle's live Stage-1 streak; on a pile that has since cooled there
+  is none, while the PFRP box (all cycles) and the turn history said otherwise. When the
+  current cycle has no streak, the field now shows the pile's **first** reading >=131F on the
+  same basis as "Time to 131F", e.g. `4/2 08:15 (first; <131F now)`. A pile that never got
+  hot still says "not yet thermophilic". The screen was not self-contradictory (its
+  "THERMOPHILIC STARTED" line hides when there is no current streak) and is unchanged.
+- **PDF was 8.4 MB for 4 pages.** The chart canvas followed the device pixel ratio (3x on
+  iPhone: 2400x900) and went in as a transparent PNG, which jsPDF stored **uncompressed**
+  as RGB plus a separate alpha mask: 6.48 MB + 2.16 MB = 8.6 MB for one image (embedded once;
+  the banner is a 30 KB JPEG). The export chart now renders at a fixed `devicePixelRatio:2`
+  (1600x600, ~225 dpi across the 180 mm print width), is flattened onto white and added as
+  a JPEG (quality 0.9). Estimated from the real report's chart: **~0.15 MB image, ~0.3 MB
+  PDF**. Not measured in a browser yet.
+- **Long elapsed times read as raw hours** ("LAST TURN: 3755h 2m AGO"). New display-only
+  `fmtElapsed()`: below 48h exactly as before (`47h 59m`); 2-14 days `6d 4h`; beyond that
+  `156 days`. Used by home-card LAST TURN and STALE, status-card SINCE LAST TURN and SINCE
+  THERMOPHILIC START, and the PDF turn history's "Since previous turn". Model quantities
+  (stage hours, MESO/THERMO/READY cycle durations, band labels, time left) are unchanged.
+- **Screen chart x-axis "Day 29Day 30".** In FIT mode the forced last-day label could sit one
+  day after a stride label; a stride label less than 3/4 of a stride before the last one is
+  now dropped.
+
+### Changed
+- `sw.js` cache key and `beta/sw.js` `KEEP` → `compost-logger-v3.85a`.
+
+### Guarded
+- New `test/i-display.js` (13): formatter boundaries and the rendered home/status strings,
+  the PDF thermophilic field on the app's own 30-day demo pile (PFRP days > 0), the PDF
+  chart going to `addImage` as JPEG at ratio <= 2 and embedded once, and the last x-tick
+  spacing. 9 of 13 fail on v3.84b; reverting each item alone fails its checks (the x-axis
+  check fails on reverting item 4 only); targeted mutations (47h / <=48h threshold, 3x ratio,
+  double embed, no fallback) each fail. Suite: **153 checks across 8 suites.**
+
 ## [3.84b] - 2026-12-18 — BETA (built, not deployed; iPad check pending)
 
 **Fixes v3.84a's hidden water label, and closes a class of XSS.** Built on branch

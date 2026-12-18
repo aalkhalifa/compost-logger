@@ -57,5 +57,5 @@ To promote beta to production: copy `beta/index.html` → root `index.html`, com
 
 ## Current version
 
-Production **v3.83** · Beta **v3.84b** (built, not yet deployed; iPad check pending) — see
+Production **v3.83** · Beta **v3.85a** (built on `claude/v3.85a`, not yet deployed; device check pending) — see
 CHANGELOG.md for release notes and PROJECT.md for known bugs.

@@ -4,7 +4,12 @@
 > Updated: December 18 2026
 > **Production: v3.83** (July 22 2026) — privacy policy published and linked from sign-in
 > and Settings; carries v3.82's PocketBase accounts + demo-pile fix, Drive retained
-> **Beta: `v3.84b`** — BUILT on branch `claude/v3.84-safety`, **not yet deployed**: single-letter
+> **Beta: `v3.85a`** — BUILT on branch `claude/v3.85a`, **not yet pushed**: PDF "Thermophilic
+> started" no longer contradicts PFRP, PDF chart as JPEG at 2x (8.4 MB → est. ~0.3 MB), long
+> elapsed times in days, last x-axis label overlap. **Device check pending** (generate a PDF on
+> iPhone and iPad: size, chart sharpness on print, white background; home card / status card
+> durations; FIT chart last label). Ships with or after `v3.84b`.
+> **Previous beta: `v3.84b`** — on `main`: single-letter
 > water labels (fixes v3.84a's overlap), XSS escaping, CSV formula guard, SW/manifest relative
 > paths, privacy back button, retired `beta/sw.js`. **iPad check pending.** Live beta is still
 > `v3.84a` until it is pushed. **Pushing also changes the shared root `sw.js`, `manifest.json`

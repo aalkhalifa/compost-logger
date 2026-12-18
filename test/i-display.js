@@ -186,7 +186,15 @@ t("PDF demo pile: PFRP days > 0 and Thermophilic started is a date, not 'not yet
   const v=field(r.texts,"Thermophilic started");
   if(v==null)throw new Error("Thermophilic started field not written");
   if(/not yet/i.test(v))throw new Error("says '"+v+"' while PFRP shows "+det);
-  if(!/^4\/2 08:15/.test(v))throw new Error("expected the first thermophilic reading 4/2 08:15, got '"+v+"'");
+  eq(v,"4/2 08:15 (first; last reading <131F)","Thermophilic started");
+});
+t("PDF: no '<131F' claim when the active cycle has no temperature reading",function(){
+  const p=demoPile();
+  // Cut at Turn 4, which closes its cycle (72H satisfied); Turn 5 does not close one.
+  const lastTurn=p.entries.findIndex(function(e){return /^Turn 4/.test(e.notes);});
+  p.entries=p.entries.slice(0,lastTurn+1);
+  p.entries.push({id:"note",ts:new Date(new Date(p.entries[lastTurn].ts).getTime()+H).toISOString(),turned:false,notes:"no probe"});
+  eq(field(runPDF(p).texts,"Thermophilic started"),"4/2 08:15 (first)","Thermophilic started");
 });
 t("PDF never-hot pile: still says not yet thermophilic",function(){
   const p=demoPile();p.entries=p.entries.map(function(e){return Object.assign({},e,{core1:110,core2:105,core3:105});});

@@ -4339,7 +4339,12 @@ function exportPDF(){
       // v3.85a: no live streak in the current cycle, but the pile WAS thermophilic earlier
       // (PFRP / turn history say so). Show the first reading >=131F on the same basis as
       // "Time to 131F" instead of contradicting them. Display only - no model change.
-      if(curStartStr==="not yet thermophilic"&&firstThermoV){var fd=new Date(firstThermoV.ts);curStartStr=(fd.getMonth()+1)+"/"+fd.getDate()+" "+("0"+fd.getHours()).slice(-2)+":"+("0"+fd.getMinutes()).slice(-2)+" (first; <131F now)";}
+      // The "<131F" claim is only made when the active cycle has a reading to base it on.
+      if(curStartStr==="not yet thermophilic"&&firstThermoV){
+        var fd=new Date(firstThermoV.ts);
+        var hasCurTemp=!!(activeCyc&&activeCyc.entries.some(function(e){return complianceTemp(e)!=null;}));
+        curStartStr=(fd.getMonth()+1)+"/"+fd.getDate()+" "+("0"+fd.getHours()).slice(-2)+":"+("0"+fd.getMinutes()).slice(-2)+(hasCurTemp?" (first; last reading <131F)":" (first)");
+      }
     })();
     var metrics=[
       ["Degree-hours >131F",dhV.toLocaleString()+" F-h"],

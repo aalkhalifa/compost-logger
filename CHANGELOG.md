@@ -19,7 +19,8 @@ No change to the biological model, stage logic, PFRP math or `complianceTemp()`.
   read only the *current* cycle's live Stage-1 streak; on a pile that has since cooled there
   is none, while the PFRP box (all cycles) and the turn history said otherwise. When the
   current cycle has no streak, the field now shows the pile's **first** reading >=131F on the
-  same basis as "Time to 131F", e.g. `4/2 08:15 (first; <131F now)`. A pile that never got
+  same basis as "Time to 131F", e.g. `4/2 08:15 (first; last reading <131F)` (just `(first)`
+  when the active cycle has no temperature reading). A pile that never got
   hot still says "not yet thermophilic". The screen was not self-contradictory (its
   "THERMOPHILIC STARTED" line hides when there is no current streak) and is unchanged.
 - **PDF was 8.4 MB for 4 pages.** The chart canvas followed the device pixel ratio (3x on

@@ -7,6 +7,59 @@ This project uses date-stamped `v3.XX` releases with letter sub-revisions
 (e.g. `v3.77q`). Beta builds ship from `/beta/`; production is promoted by copying
 `beta/index.html` to the repo-root `index.html`. `sw.js` is shared by both.
 
+## [3.84b] - 2026-12-18 — BETA (built, not deployed; iPad check pending)
+
+**Fixes v3.84a's hidden water label, and closes a class of XSS.** Built on branch
+`claude/v3.84-safety`; production is unaffected at `v3.83`. Nothing promotes before the iPad
+check: a pile with 2+ waterings in portrait and landscape, FIT and EXPAND, **and a generated
+PDF**, plus the privacy page's BACK TO APP from the installed PWA.
+
+### Fixed
+- **Water labels overlapped (v3.84a).** The label is now a single letter — **L / M / H**
+  (Light / Medium / Heavy), or **W** when no amount was recorded — on both the screen chart
+  and the PDF chart, built by identical code. Rotated 90°, one letter is ~13px tall instead of
+  ~45-60px for `W Medium 5`. The stagger moved from `12%`/`26%` to **`10%`/`28%`**: ~32px
+  apart on the tightest plot (the 800x300 PDF, ~180px), more than twice a label's extent, and
+  the lower level sits clear of the plugin's clamp zone. A key under the screen chart and under
+  the PDF chart image spells the letters out. The water **quantity is no longer drawn on the
+  chart**; it is still in the entry list and the PDF tables.
+- **XSS.** Pile, site, recipe, ingredient and entry fields — typed, imported from CSV / Excel /
+  JSON, or synced from a vault — were concatenated into `innerHTML` unescaped, as were the AI
+  photo-scan reply (notes, confidence, values) and its error message. All are now escaped.
+  Ids inside inline handlers go through a new `escJs()` (HTML-escaping is not enough there: the
+  browser decodes `&#39;` back to a quote before the JS runs). The calendar button passes the
+  pile **id** instead of its name, which used to break out of the attribute on a `"`, and
+  `addToCalendar` strips CR/LF from the name so it cannot inject ICS fields. Ingredient
+  suggestions carry their value in `data-v`. `showToast` sets its message as text.
+- **CSV export formula injection.** Text cells starting with `=`, `+`, `-`, `@`, tab or CR
+  get a leading `'`. Numbers, including negative temperatures, are untouched.
+- **The service-worker precache never worked.** `sw.js` listed `/compost-logger/icon-192.png`,
+  which does not exist, and `addAll()` is all-or-nothing — so every install cached nothing.
+  `ASSETS` are now relative to `sw.js` and the missing icon is gone, which is also what lets
+  the same file run at the root of compostlogger.com.
+- **Privacy page BACK TO APP** uses `history.back()` when it came from the app (falls back to
+  the link otherwise), so the standalone PWA can resume instead of reloading. Root and beta
+  copies stay byte-identical. **Untested on device.**
+- **Stale comments** said the freeze cap was 8h; `cappedNow()` caps at 24h. Comment-only.
+
+### Changed
+- `manifest.json`: `start_url` `"./"` and new `"scope": "./"` (were `/compost-logger/`).
+- JSON export `exportVersion` records `BUILD_VER` instead of a hardcoded `"v3.77q"`. Nothing
+  reads it on import.
+- `sw.js` cache key → `compost-logger-v3.84b`.
+
+### Guarded
+- `test/g-chart-annotations.js` (now 12) runs the app's own label-building code for every
+  watering shape and asserts the **gap between stagger levels is at least 1.5x the rotated
+  label extent** on the tightest plot, and that the lower level clears the clamp zone. Fails
+  on v3.84a, and on the old text with the new gap. This is the property v3.84a lacked.
+- New `test/h-escaping.js` (19) loads the whole inline script into a Node `vm` with a
+  recording fake DOM, fills every user/import/AI field with payloads, renders 15 views plus the
+  photo-scan success and error paths, and parses every `innerHTML` write. 17 of 18 XSS checks
+  fail on v3.84a; targeted mutations each fail. Plus one CSV formula-injection check.
+- `test/sw-cache-policy.js` (now 17) checks every precache entry is relative and exists.
+- Suite: **135 checks across 7 suites.**
+
 ## [3.84a] - 2026-07-26 — BETA (defective, does not promote)
 
 **Deployed to beta, checked on iPad, and the check FAILED.** One of the two water labels is

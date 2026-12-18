@@ -1,11 +1,13 @@
 # Compost Logger — Task List
 
 > One source of truth for what's next.
-> Updated: July 26 2026
+> Updated: December 18 2026
 > **Production: v3.83** (July 22 2026) — privacy policy published and linked from sign-in
 > and Settings; carries v3.82's PocketBase accounts + demo-pile fix, Drive retained
-> **Beta: `v3.84a`** — water-label placement, deployed July 26. **iPad check FAILED, defect
-> still live in beta, no fix applied.** Does not promote. Ships as `v3.84` once fixed
+> **Beta: `v3.84b`** — BUILT on branch `claude/v3.84-safety`, **not yet deployed**: single-letter
+> water labels (fixes v3.84a's overlap), XSS escaping, CSV formula guard, SW/manifest relative
+> paths, privacy back button. **iPad check pending.** Live beta is still `v3.84a` until it is pushed.
+> Ships as `v3.84` once the device check passes
 > Backend: https://api.compostlogger.com (stable, TLS, CORS locked)
 > Versioning: **beta always has a letter, production never does**. A line opens at `v3.84a` and ships as `v3.84` — no gaps.
 
@@ -32,7 +34,19 @@ still works.**
   snapshot, plus `sites`/`recipes`/`ingHist`/units/settings all unchanged. A later sync
   stayed clean, which is the case that matters since the original bug minted a duplicate on
   every sign-in. **Promoted to production as v3.82.**
-- [ ] **🔴 v3.84a — water labels: DEVICE CHECK FAILED July 26 2026. Diagnosed, NOT fixed.**
+- [ ] **🟡 v3.84a water labels — ADDRESSED in `v3.84b`, pending the iPad check (Dec 18 2026).**
+  Labels are now one letter (**L / M / H**, `W` when no amount), so a rotated label is ~13px
+  tall instead of ~45-60px; the stagger is **10% / 28%** on both charts (~32px apart on the
+  ~180px PDF plot, more than twice a label's extent, and the 10% level clears the clamp
+  zone). A key sits under the screen chart and under the PDF chart image. The water
+  **quantity is no longer on the chart** (it is still in the entry list and PDF tables).
+  `test/g-chart-annotations.js` now runs the app's own label code for every entry shape and
+  asserts **separation vs. rotated extent** on the tightest plot; it fails on v3.84a and on
+  the old text with the new gap. **Still only the device settles it:** iPad Safari, pile
+  with 2+ waterings, portrait + landscape, FIT + EXPAND, and a generated PDF.
+  The original July 26 record follows.
+
+  **🔴 v3.84a — water labels: DEVICE CHECK FAILED July 26 2026. Diagnosed, NOT fixed.**
   Deployed to beta and checked on iPad: **one of the two water labels is still not visible.**
   Production is unaffected (`v3.83`); the defect is live in beta only. **Nothing was changed
   in response — the session was stopped at the diagnosis on purpose.**
@@ -103,11 +117,12 @@ still works.**
 
   **The line carries these riders** — each is too small to justify its own release, and all
   need the same beta soak and device check, so they ship together:
-  - **`history.back()` in `privacy.html`'s BACK TO APP anchor** — the cheap candidate fix
-    for the standalone-PWA reload. Needs an iPad check on the beta build; if bfcache does
+  - [x] **`history.back()` in `privacy.html`'s BACK TO APP anchor** — DONE in `v3.84b`
+    (root and beta copies, byte-identical; falls back to the href with no history or a
+    cross-origin referrer). **Still needs the iPad standalone-PWA check**; if bfcache does
     not restore the form, drop it and leave the limitation accepted. See Operational.
-  - **The stale 8h/24h freeze-cap comment** in both `index.html` and `beta/index.html`.
-    Comment-only, zero behavior risk. See Operational.
+  - [x] **The stale 8h/24h freeze-cap comment** — DONE in `v3.84b` for `beta/index.html`
+    (four comments said 8h). Production `index.html` picks it up on promotion.
 
   Note the riders touch `privacy.html` and comments only, while Group G heavily edits
   `mergeCloudData`. If Group G slips again, the riders are trivially separable — do not
@@ -143,7 +158,34 @@ still works.**
   Note the app already disclaims correctly in code — *"On-pile temperature record, NOT a
   certified test"* — and that wording should survive any change here.
 
+### Security (review of Dec 18 2026)
+
+- [x] **XSS: user, imported, synced and AI-scan values were concatenated into `innerHTML`
+  unescaped** — DONE in `v3.84b` (beta). Every field escaped; ids in inline handlers go
+  through the new `escJs()`; the calendar button passes a pile id instead of the name.
+  Guarded at runtime by `test/h-escaping.js`. **Production `index.html` is still
+  vulnerable until promotion.**
+- [x] **CSV formula injection** — DONE in `v3.84b`: text cells starting with `= + - @`
+  tab/CR are quote-prefixed; numbers untouched.
+- [x] **JSON export `exportVersion` hardcoded `v3.77q`** — now `BUILD_VER` (`v3.84b`).
+- [ ] **Anthropic API key lives in `localStorage` and is sent from the browser**
+  (`anthropic-dangerous-direct-browser-access`). Any XSS reads it; the escaping above
+  closes the known paths. Longer term, proxy the photo scan through the backend so the key
+  never reaches the device.
+- [ ] **No Content-Security-Policy.** Inline handlers and inline script make a strict CSP
+  impossible without a refactor; a CSP restricting `connect-src`/`img-src` to known hosts
+  is still worth evaluating before compostlogger.com.
+
 ### Before pointing compostlogger.com at the app
+
+- [x] **`sw.js` precache paths are relative and `manifest.json` has `start_url`/`scope`
+  `./`** — DONE in `v3.84b`. The old list hardcoded `/compost-logger/` and named a
+  non-existent `icon-192.png`, so `addAll()` failed on **every** install and nothing was
+  ever precached (offline relied on runtime caching alone).
+- [ ] **`beta/index.html` links `manifest.json` relatively, which resolves to
+  `/beta/manifest.json` — a 404.** Beta has no manifest at all. Decide whether beta should
+  point at `../manifest.json` (it cannot, without breaking the plain-copy promotion rule)
+  or carry its own.
 
 - [ ] **Migration banner + dual-URL cutover.** When the app itself moves to
   compostlogger.com, do it additively rather than as a hard switch:
@@ -204,7 +246,8 @@ still works.**
   start. **R2 has no versioning on this bucket, so those three are permanently gone** — they
   were byte-equivalent snapshots of the same 442 KB vault taken minutes apart, superseded by
   five newer verified backups and by the `weekly/` copy of the same day.
-- [ ] **Stale code comment: the freeze cap says 8h, the code does 24h.** `cappedNow()`
+- [x] **Stale code comment: the freeze cap says 8h, the code does 24h. — DONE in `v3.84b`
+  (beta; production on promotion).** `cappedNow()`
   caps at 24h (raised in v3.79d) but the comment above `computeIndependentStages` still
   says "capped at 8h past that entry", in **both** `index.html` and `beta/index.html`.
   Comment-only, zero behavior risk — fold into the next beta line rather than cutting a
@@ -231,6 +274,7 @@ still works.**
   PWA is exactly the thing that cannot be reasoned about from the desk.
   **Scheduled: folded into the `v3.84a` line as a Group G rider** (see NOW). Not worth a
   release of its own — the current behaviour is already accepted.
+  **Built in `v3.84b`; iPad standalone-PWA check pending.**
 - [ ] **PocketBase 0.22.21 is version-pinned.** Upgrading to 0.23+ renames the admin API
   from `/api/admins/` to `/api/_superusers/`, which breaks every server-side snippet in
   PROJECT.md's *Operating this project* section and in `deploy/pocketbase/README.md`.

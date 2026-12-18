@@ -6606,7 +6606,7 @@ function exportAllJSON(){
     showPFRP:showPFRP,
     pilesSortMode:pilesSortMode,
     entriesSortMode:entriesSortMode,
-    exportVersion:"v3.77q",
+    exportVersion:BUILD_VER,   // was hardcoded "v3.77q"; nothing reads it on import
     exportedAt:new Date().toISOString()
   };
   var a=document.createElement("a");

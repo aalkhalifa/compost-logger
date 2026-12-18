@@ -15,7 +15,7 @@
 // the root cache by mistake would be harmless (it is network-first and refills), but
 // keeping it avoids a needless refetch.
 // Plain functions only, no arrow functions or other newer syntax: older iOS Safari.
-var KEEP="compost-logger-v3.84b";
+var KEEP="compost-logger-v3.85a";
 
 self.addEventListener("install",function(e){
   self.skipWaiting();

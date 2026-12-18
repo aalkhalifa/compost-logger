@@ -833,7 +833,7 @@ var PB_BASE_URL="https://api.compostlogger.com";
 // Single source of truth for the build version. Bump BUILD_VER on every change;
 // it appears on screen AND must match the CACHE string in sw.js. The "BETA" suffix
 // is added automatically when the app is served from a /beta/ path.
-var BUILD_VER="v3.84b";
+var BUILD_VER="v3.85a";
 var APP_VERSION="FIELD LOGGER "+BUILD_VER+((location.pathname.indexOf("/beta/")>-1)?" BETA":"");
 var BANDS=[
   {min:131,max:149,hours:72,label:"Stage 1",color:"#f59e0b"},
@@ -940,7 +940,16 @@ function totVol(m){return Object.values(m).flat().reduce(function(s,i){return s+
 function catVol(items){return items.reduce(function(s,i){return s+(parseFloat(i.volume)||0);},0);}
 function getBand(f){if(!f||f<131)return null;return BANDS.find(function(b){return f>=b.min&&f<=b.max;})||null;}
 function mColor(p){if(!p)return"#222";if(p>=60)return"#1565c0";if(p>=50)return"#1e88e5";if(p>=40)return"#4a90d9";return"#7ab3e0";}
-function fmtHours(ms){if(ms<0)return"0h 0m";var h=Math.floor(ms/3600000);var m=Math.round((ms%3600000)/60000);return h+"h "+m+"m";}
+function fmtHours(ms){if(ms<0)return"0h 0m";var tm=Math.round(ms/60000);var h=Math.floor(tm/60);var m=tm%60;return h+"h "+m+"m";}
+// v3.85a: display-only elapsed time ("since" / "ago" strings). Below 48h it is exactly
+// fmtHours (turn timing needs the minutes); 2-14 days "6d 4h"; beyond that "156 days".
+// Never use for model quantities (stage hours, cycle durations, band labels).
+function fmtElapsed(ms){
+  if(ms<48*3600000)return fmtHours(ms);
+  var h=Math.floor(ms/3600000);
+  if(h<14*24)return Math.floor(h/24)+"d "+(h%24)+"h";
+  return Math.floor(h/24)+" days";
+}
 function localDateStr(d){var y=d.getFullYear();var m=d.getMonth()+1;var dd=d.getDate();return y+"-"+(m<10?"0":"")+m+"-"+(dd<10?"0":"")+dd;}
 // Collect all present probe readings for an entry. Supports an OPTIONAL 4th probe
 // (core4); when core4 is absent (all existing data), this returns exactly the same
@@ -2194,7 +2203,7 @@ function renderPileCard(p){
       timerHtml=(nextDue?'<div class="mono" style="font-size:0.6rem;color:#555;margin-top:0.6rem">NEXT TURN: '+nextDue+'</div>':"");
     }
     var sinceHtml=sinceMs!==null
-      ?'<div class="mono" style="font-size:0.6rem;color:#555;margin-top:0.2rem">LAST TURN: '+fmtHours(sinceMs)+' AGO &middot; TURNS: '+turnCount+'</div>'
+      ?'<div class="mono" style="font-size:0.6rem;color:#555;margin-top:0.2rem">LAST TURN: '+fmtElapsed(sinceMs)+' AGO &middot; TURNS: '+turnCount+'</div>'
       :'<div class="mono" style="font-size:0.6rem;color:#555;margin-top:0.2rem">NO TURN RECORDED</div>';
     // Active-cycle bar(s) — reuse the dashboard status-card renderer so the home card
     // shows the IDENTICAL segmented bar. Grey out if data is stale (no reading in 24h);
@@ -2219,7 +2228,7 @@ function renderPileCard(p){
         // If stale, desaturate by wrapping in a grey-tint overlay.
         if(isStale){
           stageBadges='<div style="margin-top:0.3rem;position:relative;opacity:0.45;filter:grayscale(0.85)">'+barHTML+'</div>'+
-            '<div class="mono" style="font-size:0.58rem;color:#777;margin-top:0.1rem">\u26A0 STALE \u00B7 last reading '+fmtHours(Date.now()-lastTs)+' ago</div>';
+            '<div class="mono" style="font-size:0.58rem;color:#777;margin-top:0.1rem">\u26A0 STALE \u00B7 last reading '+fmtElapsed(Date.now()-lastTs)+' ago</div>';
         } else {
           stageBadges='<div style="margin-top:0.3rem">'+barHTML+'</div>';
         }
@@ -2950,7 +2959,7 @@ function renderStatusCard(pile,sorted,lat,band){
   var detailEl=document.getElementById("status-details");
   var card=document.getElementById("status-card");
   var sinceMs=hoursSinceLastTurn(pile.entries);
-  var sinceStr=sinceMs!==null?fmtHours(sinceMs):"No turn yet";
+  var sinceStr=sinceMs!==null?fmtElapsed(sinceMs):"No turn yet";
   var t=calcSmartTimer(pile.entries);
   var isDone=t&&(t.complete||t.stageDone);
   if(t&&t.band&&!t.turnNow)band=t.band;
@@ -3078,7 +3087,7 @@ function renderStatusCard(pile,sorted,lat,band){
   var pileBuilt=_pileStart?timeAgo(_pileStart)+" · "+fmtDate(_pileStart):"—";
   var thermoSinceStr;var thermoSinceColor;
   if(t&&t.thermophilicStart){
-    thermoSinceStr=fmtHours(Date.now()-new Date(t.thermophilicStart).getTime());
+    thermoSinceStr=fmtElapsed(Date.now()-new Date(t.thermophilicStart).getTime());
     thermoSinceColor="#ccc";
   } else {
     thermoSinceStr=heatLabel;thermoSinceColor=heatColor;
@@ -3315,7 +3324,11 @@ function renderChart(sorted){
     var maxLabels=Math.max(4,Math.floor(wpx2/55));
     if(dayTicks.length>maxLabels){
       var stride=Math.ceil(dayTicks.length/maxLabels);
-      axisTicks=dayTicks.filter(function(_,i){return i%stride===0||i===dayTicks.length-1;});
+      // Always label the last day, but drop a stride label less than a full stride before
+      // it (v3.85a: "Day 29Day 30" overprinted when the forced last label sat right after
+      // one). A full stride keeps the ~55px spacing even for long-lived (100+ day) piles.
+      var lastTi=dayTicks.length-1,minGap=stride;
+      axisTicks=dayTicks.filter(function(_,i){return (i%stride===0&&lastTi-i>=minGap)||i===lastTi;});
     }
   }
   var turnAnnotations={};
@@ -4312,7 +4325,8 @@ function exportPDF(){
     doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(140,140,140);
     doc.text("(compliance basis: "+basisLbl+")",M+30,y);
     y+=4;doc.setDrawColor(200,200,200);doc.line(M,y,W-M,y);y+=4.5;
-    // Current cycle's thermophilic start (which reading the live 72h counts from).
+    // Current cycle's thermophilic start (which reading the live 72h counts from);
+    // falls back to the pile's first thermophilic reading when the current cycle has none.
     var curStartStr="not yet thermophilic";
     (function(){
       var allCyc=buildCycles(pile.entries.slice().sort(function(a,b){return new Date(a.ts)-new Date(b.ts);}));
@@ -4321,6 +4335,15 @@ function exportPDF(){
         var ai=computeIndependentStages(activeCyc.entries);
         var as1=ai&&ai["Stage 1"];
         if(as1&&as1.streakStart){var d=new Date(as1.streakStart);curStartStr=(d.getMonth()+1)+"/"+d.getDate()+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);}
+      }
+      // v3.85a: no live streak in the current cycle, but the pile WAS thermophilic earlier
+      // (PFRP / turn history say so). Show the first reading >=131F on the same basis as
+      // "Time to 131F" instead of contradicting them. Display only - no model change.
+      // The "<131F" claim is only made when the active cycle has a reading to base it on.
+      if(curStartStr==="not yet thermophilic"&&firstThermoV){
+        var fd=new Date(firstThermoV.ts);
+        var hasCurTemp=!!(activeCyc&&activeCyc.entries.some(function(e){return complianceTemp(e)!=null;}));
+        curStartStr=(fd.getMonth()+1)+"/"+fd.getDate()+" "+("0"+fd.getHours()).slice(-2)+":"+("0"+fd.getMinutes()).slice(-2)+(hasCurTemp?" (first; last reading <131F)":" (first)");
       }
     })();
     var metrics=[
@@ -4521,7 +4544,7 @@ function exportPDF(){
       // (Post-turn cooldown is normal and no longer flagged as a warning.)
       var coolingStr="";
       doc.text("Date: "+t.date+" "+t.time+(t.core1?" | Core at turn: "+t.core1+"F":"")+peakStr+(t.activeBand?" | "+t.activeBand.label:"")+coolingStr,M+4,y);y+=4;
-      if(t.sinceMs!=null){doc.text("Since previous turn: "+fmtHours(t.sinceMs),M+4,y);y+=4;}
+      if(t.sinceMs!=null){doc.text("Since previous turn: "+fmtElapsed(t.sinceMs),M+4,y);y+=4;}
       if(t.highestSatisfied){doc.text("Stage satisfied: "+t.highestSatisfied,M+4,y);y+=4;}
       if(t.watered){
         var twa=t.waterAmount?t.waterAmount.charAt(0).toUpperCase()+t.waterAmount.slice(1):"Yes";
@@ -4697,6 +4720,9 @@ function exportPDF(){
         },
         options:{
           responsive:false,maintainAspectRatio:false,animation:false,
+          // v3.85a: fixed 2x (1600x600 backing, ~225 dpi across 180mm) instead of the
+          // device's ratio - an iPhone's 3x made a 2400x900 image.
+          devicePixelRatio:2,
           plugins:{legend:{display:true,labels:{color:"#333",font:{size:10},
               usePointStyle:true,pointStyle:"line",
               generateLabels:function(chart){
@@ -4743,18 +4769,30 @@ function exportPDF(){
       // Wait a tick for Chart.js to render
       setTimeout(function(){
         try{
-          var imgData=exportCanvas.toDataURL("image/png");
+          // v3.85a: JPEG on white, not PNG. jsPDF stored the transparent PNG UNCOMPRESSED
+          // (RGB + a separate alpha mask): 8.6 MB for one 2400x900 chart. JPEG has no
+          // alpha, so paint white under the chart first or the background turns black.
+          var flatCanvas=document.createElement("canvas");
+          flatCanvas.width=exportCanvas.width;flatCanvas.height=exportCanvas.height;
+          var flatCtx=flatCanvas.getContext("2d");
+          flatCtx.fillStyle="#ffffff";flatCtx.fillRect(0,0,flatCanvas.width,flatCanvas.height);
+          flatCtx.drawImage(exportCanvas,0,0);
+          var imgData=flatCanvas.toDataURL("image/jpeg",0.9);
+          flatCanvas.width=0;flatCanvas.height=0;   // free the bitmap now (iOS canvas memory cap)
           doc.setFont("helvetica","bold");doc.setFontSize(11);doc.setTextColor(50,50,50);
           doc.text("TEMPERATURE + MOISTURE CHART",M,y);y+=5;
           doc.setDrawColor(200,200,200);doc.line(M,y,W-M,y);y+=4;
-          doc.addImage(imgData,"PNG",M,y,CW,70);
+          // True aspect of the 800x300 export canvas (67.5mm), not stretched to 70mm.
+          var chartH=CW*300/800;
+          doc.addImage(imgData,"JPEG",M,y,CW,chartH,"chart","FAST");
           if(sortedEntries.some(function(e){return e.watered;})){
             // Key for the single-letter water markers drawn on the chart above.
-            y+=73;doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(37,99,235);
+            y+=chartH+3;doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(37,99,235);
             doc.text("Water markers: L = Light, M = Medium, H = Heavy watering (W = amount not recorded)",M,y);y+=3;
-          } else {y+=76;}
+          } else {y+=chartH+6;}
         }catch(e){console.log("Chart image failed",e);}
         try{exportChart.destroy();}catch(e){}
+        try{exportCanvas.width=0;exportCanvas.height=0;}catch(e){}
         try{document.body.removeChild(exportCanvas);}catch(e){}
         try{finishPDF();}catch(e){console.error("PDF finish failed",e);alert("PDF export failed: "+e.message);}
       },100);

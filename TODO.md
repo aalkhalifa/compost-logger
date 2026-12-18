@@ -4,11 +4,17 @@
 > Updated: December 18 2026
 > **Production: v3.83** (July 22 2026) — privacy policy published and linked from sign-in
 > and Settings; carries v3.82's PocketBase accounts + demo-pile fix, Drive retained
-> **Beta: `v3.84b`** — BUILT on branch `claude/v3.84-safety`, **not yet deployed**: single-letter
+> **Beta: `v3.85a`** — BUILT on branch `claude/v3.85a`, **not yet pushed**: PDF "Thermophilic
+> started" no longer contradicts PFRP, PDF chart as JPEG at 2x (8.4 MB → est. ~0.3 MB), long
+> elapsed times in days, last x-axis label overlap. **Device check pending** (generate a PDF on
+> iPhone and iPad: size, chart sharpness on print, white background; home card / status card
+> durations; FIT chart last label). Ships with or after `v3.84b`.
+> **Previous beta: `v3.84b`** — **deployed to beta** (pushed to `main` Dec 18 2026; smoke-tested in a
+> browser, M and L water labels visible): single-letter
 > water labels (fixes v3.84a's overlap), XSS escaping, CSV formula guard, SW/manifest relative
-> paths, privacy back button, retired `beta/sw.js`. **iPad check pending.** Live beta is still
-> `v3.84a` until it is pushed. **Pushing also changes the shared root `sw.js`, `manifest.json`
-> and `privacy.html` for production users immediately** (accepted, low risk; see CHANGELOG).
+> paths, privacy back button, retired `beta/sw.js`. **Device check of the privacy BACK TO APP
+> button (installed PWA) still pending.** The push also changed the shared root `sw.js`,
+> `manifest.json` and `privacy.html` for production users (accepted, low risk; see CHANGELOG).
 > Ships as `v3.84` once the device check passes
 > Backend: https://api.compostlogger.com (stable, TLS, CORS locked)
 > Versioning: **beta always has a letter, production never does**. A line opens at `v3.84a` and ships as `v3.84` — no gaps.
@@ -36,7 +42,7 @@ still works.**
   snapshot, plus `sites`/`recipes`/`ingHist`/units/settings all unchanged. A later sync
   stayed clean, which is the case that matters since the original bug minted a duplicate on
   every sign-in. **Promoted to production as v3.82.**
-- [ ] **🟡 v3.84a water labels — ADDRESSED in `v3.84b`, pending the iPad check (Dec 18 2026).**
+- [ ] **🟡 v3.84a water labels — ADDRESSED in `v3.84b`, deployed to beta Dec 18 2026 (browser smoke test: M and L labels visible); iPad check pending.**
   Labels are now one letter (**L / M / H**, `W` when no amount), so a rotated label is ~13px
   tall instead of ~45-60px; the stagger is **10% / 28%** on both charts (~32px apart on the
   ~180px PDF plot, more than twice a label's extent, and the 10% level clears the clamp
@@ -284,7 +290,7 @@ still works.**
   PWA is exactly the thing that cannot be reasoned about from the desk.
   **Scheduled: folded into the `v3.84a` line as a Group G rider** (see NOW). Not worth a
   release of its own — the current behaviour is already accepted.
-  **Built in `v3.84b`; iPad standalone-PWA check pending.**
+  **Deployed to beta in `v3.84b` (Dec 18 2026); iPad standalone-PWA check pending.**
 - [ ] **PocketBase 0.22.21 is version-pinned.** Upgrading to 0.23+ renames the admin API
   from `/api/admins/` to `/api/_superusers/`, which breaks every server-side snippet in
   PROJECT.md's *Operating this project* section and in `deploy/pocketbase/README.md`.

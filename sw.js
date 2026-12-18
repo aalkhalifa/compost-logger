@@ -1,4 +1,4 @@
-const CACHE = 'compost-logger-v3.84b';
+const CACHE = 'compost-logger-v3.85a';
 // Paths are RELATIVE to this file's own location, so the same sw.js works under
 // /compost-logger/ on GitHub Pages and at the root of compostlogger.com. Note addAll() is
 // all-or-nothing: if any entry 404s, the whole precache silently fails (the .catch below

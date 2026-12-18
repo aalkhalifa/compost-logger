@@ -941,6 +941,15 @@ function catVol(items){return items.reduce(function(s,i){return s+(parseFloat(i.
 function getBand(f){if(!f||f<131)return null;return BANDS.find(function(b){return f>=b.min&&f<=b.max;})||null;}
 function mColor(p){if(!p)return"#222";if(p>=60)return"#1565c0";if(p>=50)return"#1e88e5";if(p>=40)return"#4a90d9";return"#7ab3e0";}
 function fmtHours(ms){if(ms<0)return"0h 0m";var h=Math.floor(ms/3600000);var m=Math.round((ms%3600000)/60000);return h+"h "+m+"m";}
+// v3.85a: display-only elapsed time ("since" / "ago" strings). Below 48h it is exactly
+// fmtHours (turn timing needs the minutes); 2-14 days "6d 4h"; beyond that "156 days".
+// Never use for model quantities (stage hours, cycle durations, band labels).
+function fmtElapsed(ms){
+  if(ms<48*3600000)return fmtHours(ms);
+  var h=Math.floor(ms/3600000);
+  if(h<14*24)return Math.floor(h/24)+"d "+(h%24)+"h";
+  return Math.floor(h/24)+" days";
+}
 function localDateStr(d){var y=d.getFullYear();var m=d.getMonth()+1;var dd=d.getDate();return y+"-"+(m<10?"0":"")+m+"-"+(dd<10?"0":"")+dd;}
 // Collect all present probe readings for an entry. Supports an OPTIONAL 4th probe
 // (core4); when core4 is absent (all existing data), this returns exactly the same
@@ -2194,7 +2203,7 @@ function renderPileCard(p){
       timerHtml=(nextDue?'<div class="mono" style="font-size:0.6rem;color:#555;margin-top:0.6rem">NEXT TURN: '+nextDue+'</div>':"");
     }
     var sinceHtml=sinceMs!==null
-      ?'<div class="mono" style="font-size:0.6rem;color:#555;margin-top:0.2rem">LAST TURN: '+fmtHours(sinceMs)+' AGO &middot; TURNS: '+turnCount+'</div>'
+      ?'<div class="mono" style="font-size:0.6rem;color:#555;margin-top:0.2rem">LAST TURN: '+fmtElapsed(sinceMs)+' AGO &middot; TURNS: '+turnCount+'</div>'
       :'<div class="mono" style="font-size:0.6rem;color:#555;margin-top:0.2rem">NO TURN RECORDED</div>';
     // Active-cycle bar(s) — reuse the dashboard status-card renderer so the home card
     // shows the IDENTICAL segmented bar. Grey out if data is stale (no reading in 24h);
@@ -2219,7 +2228,7 @@ function renderPileCard(p){
         // If stale, desaturate by wrapping in a grey-tint overlay.
         if(isStale){
           stageBadges='<div style="margin-top:0.3rem;position:relative;opacity:0.45;filter:grayscale(0.85)">'+barHTML+'</div>'+
-            '<div class="mono" style="font-size:0.58rem;color:#777;margin-top:0.1rem">\u26A0 STALE \u00B7 last reading '+fmtHours(Date.now()-lastTs)+' ago</div>';
+            '<div class="mono" style="font-size:0.58rem;color:#777;margin-top:0.1rem">\u26A0 STALE \u00B7 last reading '+fmtElapsed(Date.now()-lastTs)+' ago</div>';
         } else {
           stageBadges='<div style="margin-top:0.3rem">'+barHTML+'</div>';
         }
@@ -2950,7 +2959,7 @@ function renderStatusCard(pile,sorted,lat,band){
   var detailEl=document.getElementById("status-details");
   var card=document.getElementById("status-card");
   var sinceMs=hoursSinceLastTurn(pile.entries);
-  var sinceStr=sinceMs!==null?fmtHours(sinceMs):"No turn yet";
+  var sinceStr=sinceMs!==null?fmtElapsed(sinceMs):"No turn yet";
   var t=calcSmartTimer(pile.entries);
   var isDone=t&&(t.complete||t.stageDone);
   if(t&&t.band&&!t.turnNow)band=t.band;
@@ -3078,7 +3087,7 @@ function renderStatusCard(pile,sorted,lat,band){
   var pileBuilt=_pileStart?timeAgo(_pileStart)+" · "+fmtDate(_pileStart):"—";
   var thermoSinceStr;var thermoSinceColor;
   if(t&&t.thermophilicStart){
-    thermoSinceStr=fmtHours(Date.now()-new Date(t.thermophilicStart).getTime());
+    thermoSinceStr=fmtElapsed(Date.now()-new Date(t.thermophilicStart).getTime());
     thermoSinceColor="#ccc";
   } else {
     thermoSinceStr=heatLabel;thermoSinceColor=heatColor;
@@ -4526,7 +4535,7 @@ function exportPDF(){
       // (Post-turn cooldown is normal and no longer flagged as a warning.)
       var coolingStr="";
       doc.text("Date: "+t.date+" "+t.time+(t.core1?" | Core at turn: "+t.core1+"F":"")+peakStr+(t.activeBand?" | "+t.activeBand.label:"")+coolingStr,M+4,y);y+=4;
-      if(t.sinceMs!=null){doc.text("Since previous turn: "+fmtHours(t.sinceMs),M+4,y);y+=4;}
+      if(t.sinceMs!=null){doc.text("Since previous turn: "+fmtElapsed(t.sinceMs),M+4,y);y+=4;}
       if(t.highestSatisfied){doc.text("Stage satisfied: "+t.highestSatisfied,M+4,y);y+=4;}
       if(t.watered){
         var twa=t.waterAmount?t.waterAmount.charAt(0).toUpperCase()+t.waterAmount.slice(1):"Yes";

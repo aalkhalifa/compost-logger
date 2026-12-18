@@ -36,8 +36,8 @@ No change to the biological model, stage logic, PFRP math or `complianceTemp()`.
   THERMOPHILIC START, and the PDF turn history's "Since previous turn". Model quantities
   (stage hours, MESO/THERMO/READY cycle durations, band labels, time left) are unchanged.
 - **Screen chart x-axis "Day 29Day 30".** In FIT mode the forced last-day label could sit one
-  day after a stride label; a stride label less than 3/4 of a stride before the last one is
-  now dropped.
+  day after a stride label; a stride label less than a full stride before the last one is
+  now dropped (so the last gap is 1-2 strides, e.g. Day 21 -> Day 30 instead of Day 26 -> 30).
 - **`fmtHours` could print `Xh 60m`** (it rounded the minutes but not the hour, e.g.
   47h59m40s gave `47h 60m`). It now rounds total minutes and carries: `48h 0m`.
 
@@ -45,12 +45,12 @@ No change to the biological model, stage logic, PFRP math or `complianceTemp()`.
 - `sw.js` cache key and `beta/sw.js` `KEEP` → `compost-logger-v3.85a`.
 
 ### Guarded
-- New `test/i-display.js` (14): `fmtHours` minute carry, formatter boundaries and the rendered home/status strings,
+- New `test/i-display.js` (19): `fmtHours` minute carry, formatter boundaries and the rendered home/status strings,
   the PDF thermophilic field on the app's own 30-day demo pile (PFRP days > 0), the PDF
   chart going to `addImage` as JPEG at ratio <= 2 and embedded once, and the last x-tick
   spacing. 9 of 13 fail on v3.84b; reverting each item alone fails its checks (the x-axis
   check fails on reverting item 4 only); targeted mutations (47h / <=48h threshold, 3x ratio,
-  double embed, no fallback) each fail. Suite: **154 checks across 8 suites.**
+  double embed, no fallback) each fail. Suite: **159 checks across 8 suites.**
 
 ## [3.84b] - 2026-12-18 — BETA (deployed to beta; privacy-button device check pending)
 

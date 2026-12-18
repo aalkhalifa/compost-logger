@@ -271,10 +271,11 @@ t("PDF embeds each image once (banner + chart)",function(){
 });
 
 // ---- 4. screen chart: the forced last Day label keeps its distance ----
-t("screen chart FIT: last x tick is at least 3/4 of a stride from the one before",function(){
-  const p=demoPile();setPiles([p],p.id);charts.length=0;
+function lastTickGap(entries){
+  setPiles([{id:"x",name:"X",created:entries[0].ts,status:"active",siteId:null,materials:{highN:[],greens:[],browns:[]},entries:entries}],"x");
+  charts.length=0;
   vm.runInContext("chartExpand='fit';",sandbox);
-  sandbox.__s=p.entries.slice();
+  sandbox.__s=entries.slice();
   vm.runInContext("renderChart(__s);",sandbox);
   const c=charts.filter(function(c){return c.config&&c.config.options&&c.config.options.scales&&c.config.options.scales.x&&c.config.options.scales.x.afterBuildTicks;})[0];
   if(!c)throw new Error("screen chart not built");
@@ -284,8 +285,18 @@ t("screen chart FIT: last x tick is at least 3/4 of a stride from the one before
   const gaps=[];for(let i=1;i<v.length;i++)gaps.push(v[i]-v[i-1]);
   // Typical spacing = the median gap (the first tick is clamped to 0, so gaps[0] is short).
   const sortedGaps=gaps.slice(0,-1).sort(function(a,b){return a-b;});
-  const stride=sortedGaps[Math.floor(sortedGaps.length/2)],last=gaps[gaps.length-1];
-  if(last<0.75*stride-0.01)throw new Error("last gap "+last.toFixed(2)+" days vs stride "+stride.toFixed(2)+" - labels overprint");
+  return {stride:sortedGaps[Math.floor(sortedGaps.length/2)],last:gaps[gaps.length-1]};
+}
+// 30-day demo: stride 3, the forced Day 30 would sit 1 day after Day 28 ("Day 29Day 30" class).
+// 50 daily readings: stride 5, the forced last day would sit 4 days (< one stride) after a label.
+[["30-day demo pile",function(){return demoEntries();}],
+ ["50 daily readings",function(){const s=Date.parse("2026-01-01T09:00:00");const o=[];
+   for(let d=0;d<50;d++)o.push({id:"d"+d,ts:new Date(s+d*D).toISOString(),core1:130,core2:130,core3:130,turned:false});return o;}]
+].forEach(function(f){
+  t("screen chart FIT ("+f[0]+"): last x tick is at least a full stride from the one before",function(){
+    const g=lastTickGap(f[1]());
+    if(g.last<g.stride-0.01)throw new Error("last gap "+g.last.toFixed(2)+" days vs stride "+g.stride.toFixed(2));
+  });
 });
 
 console.log("\n"+pass+" passed, "+fail+" failed");

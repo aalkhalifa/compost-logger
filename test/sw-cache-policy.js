@@ -38,5 +38,22 @@ for(const a of assets){
   if(ok){pass++;console.log(`  PASS  precache  ${a}`);}
   else{fail++;console.log(`  FAIL  precache entry ${a} is not a relative path to an existing file`);}
 }
+// beta/sw.js is a retired worker that only removes itself. It must keep the root worker's
+// current cache, have no fetch handler (it must never serve from cache again), and unregister.
+{
+  const beta=require('fs').readFileSync(require('path').join(__dirname,'..','beta','sw.js'),'utf8');
+  const rootKey=(/const CACHE = '([^']+)'/.exec(src)||[])[1];
+  const keep=(/var KEEP="([^"]+)"/.exec(beta)||[])[1];
+  const checks=[
+    ['beta/sw.js KEEP equals root CACHE ('+rootKey+')',!!rootKey&&keep===rootKey],
+    ['beta/sw.js has no fetch handler',!/addEventListener\(\s*["']fetch/.test(beta)],
+    ['beta/sw.js unregisters itself',/registration\.unregister\(\)/.test(beta)],
+    ['beta/sw.js reloads open clients',/clients\.matchAll[\s\S]*navigate\(/.test(beta)],
+    ['beta/sw.js uses no arrow functions',!/=>/.test(beta)],
+  ];
+  for(const [label,ok] of checks){
+    if(ok){pass++;console.log(`  PASS  ${label}`);}else{fail++;console.log(`  FAIL  ${label}`);}
+  }
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail?1:0);

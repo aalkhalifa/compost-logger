@@ -5,7 +5,7 @@ of `beta/index.html` and run them in Node with stubbed globals — no build step
 framework, no network, no browser. Nothing here is loaded by the app.
 
 ```bash
-./test/run-all.sh          # all five suites, 94 checks
+./test/run-all.sh          # all seven suites, 134 checks
 node test/prepare.js       # regenerate fixtures only (run-all does this for you)
 ```
 
@@ -19,8 +19,10 @@ code out of git history — that's what the equivalence suite diffs against.
 | `c-merge-equivalence.js` | 12 | `mergeCloudData()` behaves **byte-identically** to the two separate Drive merge blocks it replaced. Runs old and new over the same fixtures and compares serialized globals. |
 | `d-migration-decision.js` | 18 | First-login migration: device classification, prompt counts, both destructive branches, the safe fallback, warning-text assertions, per-account persistence. |
 | `f-account-ui.js` | 31 | `updatePbUI` status map (all 8 values), the `updateDriveUI`/`updatePbUI` mutual-yield recursion guard, auth error mapping, signup/login mode rendering, settings card. |
-| `sw-cache-policy.js` | 12 | `sw.js` caches app/CDN assets and **never** API hosts. Directly guards the bug that broke sync in v3.79u. |
+| `sw-cache-policy.js` | 17 | `sw.js` caches app/CDN assets and **never** API hosts. Directly guards the bug that broke sync in v3.79u. Since v3.84b also checks every precache entry is relative and exists (one 404 fails the whole `addAll()`). |
 | `demo-pile-filter.js` | 21 | Demo pile never reaches a vault; adopted/renamed piles are never discarded; duplicates converge. Includes the both-sides merge case that the original harness missed. |
+| `g-chart-annotations.js` | 12 | Water-marker labels: no pixel `yAdjust`, percent positions, screen/PDF parity, plugin pinned at 3.0.1, and (v3.84b) the **separation** between the two stagger levels versus the rotated label extent on the tightest plot, computed by running the app's own label-building code. |
+| `h-escaping.js` | 18 | XSS guard. Loads the **whole** inline script into a Node `vm` with a recording fake DOM, fills every user/import/vault/AI-scan field with payloads (`<img onerror>`, `"><svg onload>`, `x');alert(1);//`), calls the real render functions, and parses every `innerHTML` write: no foreign elements, no foreign event attributes, every inline handler still parses with no payload code outside its string literals. Because it runs the real startup code, a new top-level browser API call can make it fail to load; add a stub to its sandbox rather than weakening a check. |
 
 `real-vault-dryrun.js` is a manual tool, not part of `run-all.sh`. It runs a **real** vault
 blob through merge + payload-build to show what a sync would do to it, without touching the

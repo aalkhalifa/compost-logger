@@ -1947,7 +1947,7 @@ function renderSitesList(){
   el.innerHTML=sites.map(function(s){
     var pileCount=piles.filter(function(p){return p.siteId===s.id;}).length;
     var coords=(s.lat!=null&&s.lon!=null)?(Math.round(s.lat*1e4)/1e4)+", "+(Math.round(s.lon*1e4)/1e4):"no coordinates";
-    var mgr=s.managerName?(" \u00B7 "+s.managerName):"";
+    var mgr=s.managerName?(" \u00B7 "+escapeHtml(s.managerName)):"";
     return '<div class="card" style="margin-bottom:0.6rem;padding:0.85rem">'+
       '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem">'+
         '<div style="min-width:0">'+
@@ -1956,8 +1956,8 @@ function renderSitesList(){
           '<div class="mono" style="font-size:0.6rem;color:#555;margin-top:0.15rem">'+pileCount+' pile'+(pileCount===1?"":"s")+'</div>'+
         '</div>'+
         '<div style="display:flex;gap:0.35rem;flex-shrink:0">'+
-          '<button onclick="openSiteEdit(\''+s.id+'\')" class="btn-sm" style="font-size:0.62rem">EDIT</button>'+
-          '<button onclick="confirmDeleteSite(\''+s.id+'\')" class="btn-sm" style="font-size:0.62rem;color:#ef4444">DEL</button>'+
+          '<button onclick="openSiteEdit(\''+escJs(s.id)+'\')" class="btn-sm" style="font-size:0.62rem">EDIT</button>'+
+          '<button onclick="confirmDeleteSite(\''+escJs(s.id)+'\')" class="btn-sm" style="font-size:0.62rem;color:#ef4444">DEL</button>'+
         '</div>'+
       '</div>'+
     '</div>';
@@ -1998,6 +1998,12 @@ function confirmDeleteSite(id){
   if(confirm(msg)){deleteSite(id);save();renderSitesList();}
 }
 function escapeHtml(str){return String(str==null?"":str).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+// For a value placed inside a single-quoted JS string INSIDE an HTML attribute, e.g.
+// onclick="openPile('ID')". escapeHtml is NOT enough there: the browser decodes &#39; back
+// to a quote before the JS runs. Every char outside a small safe set becomes a \uXXXX
+// escape, which is inert in both the HTML and the JS layer and decodes to the original
+// value when the handler runs. Ids from uid() are [0-9a-z] and pass through unchanged.
+function escJs(v){return String(v==null?"":v).replace(/[^A-Za-z0-9_.\- ]/g,function(c){return "\\u"+("0000"+c.charCodeAt(0).toString(16)).slice(-4);});}
 // Assign an existing pile to a site
 var assigningPileId=null;
 function openAssignSite(pileId){
@@ -2094,7 +2100,7 @@ function renderOpSummary(){
   var sortedRows=rows.slice().sort(function(a,b){return b.dh-a.dh;});
   var tableRows=sortedRows.map(function(r){
     return '<tr style="border-bottom:1px solid #080808">'+
-      '<td style="padding:0.35rem 0.4rem;color:#ddd;font-size:0.72rem">'+r.name+'</td>'+
+      '<td style="padding:0.35rem 0.4rem;color:#ddd;font-size:0.72rem">'+escapeHtml(r.name)+'</td>'+
       '<td class="mono" style="padding:0.35rem 0.4rem;color:#ef4444;font-size:0.8rem;text-align:right">'+r.fastN+'%</td>'+
       '<td class="mono" style="padding:0.35rem 0.4rem;color:#d97706;font-size:0.8rem;text-align:right">'+r.brown+'%</td>'+
       '<td class="mono" style="padding:0.35rem 0.4rem;color:#f59e0b;font-size:0.8rem;text-align:right">'+(r.tTo131!=null?Math.round(r.tTo131)+'h':'\u2014')+'</td>'+
@@ -2148,7 +2154,7 @@ function renderHome(){
     var sid=g.site?g.site.id:"__unassigned";
     var collapsed=homeCollapsedSites[sid];
     var title=g.site?escapeHtml(g.site.name):"Unassigned";
-    var header='<div onclick="toggleSiteGroup(\''+sid+'\')" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:0.6rem 0.2rem;border-bottom:1px solid #1a1a1a;margin-bottom:0.6rem">'+
+    var header='<div onclick="toggleSiteGroup(\''+escJs(sid)+'\')" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:0.6rem 0.2rem;border-bottom:1px solid #1a1a1a;margin-bottom:0.6rem">'+
       '<div style="min-width:0">'+
         '<span class="hd" style="font-size:1rem;color:'+(g.site?"#2a6":"#777")+'">'+(collapsed?"\u25B8":"\u25BE")+' '+title+'</span>'+
         '<span class="mono" style="font-size:0.6rem;color:#555;margin-left:0.5rem">'+g.piles.length+'</span>'+
@@ -2223,11 +2229,11 @@ function renderPileCard(p){
       ?'<span class="pill-status" style="background:#1a2a1a;color:#4ade80;border:1px solid #2a4a2a">MATURED</span>'
       :'<span class="pill-status" style="background:#1a1a00;color:#f59e0b;border:1px solid #2a2a00">ACTIVE</span>';
     var turnNowBadge=isTurnNow?'<span style="background:#ff0000;color:#fff;font-size:0.58rem;padding:0.12rem 0.35rem;border-radius:2px;font-family:Share Tech Mono,monospace;margin-left:0.4rem;animation:pulse 1s infinite;display:inline-block;vertical-align:middle">TURN NOW</span>':"";
-    return '<div class="card" style="cursor:pointer;border-left:3px solid '+(isTurnNow?"#ff0000":band?band.color:"#222")+';opacity:'+(isCompleted?0.6:1)+'" onclick="openPile(\''+p.id+'\')">'+
+    return '<div class="card" style="cursor:pointer;border-left:3px solid '+(isTurnNow?"#ff0000":band?band.color:"#222")+';opacity:'+(isCompleted?0.6:1)+'" onclick="openPile(\''+escJs(p.id)+'\')">'+
       '<div style="display:flex;justify-content:space-between;align-items:flex-start">'+
         '<div style="flex:1;min-width:0">'+
-          '<div class="hd" style="font-size:1.3rem;color:#fff">'+p.name+turnNowBadge+statusPill+'</div>'+
-          '<div class="mono" style="font-size:0.62rem;color:#555;margin-top:0.15rem">'+(function(){if(p.status==="completed"&&p.maturityData){var md=p.maturityData;return'<span style="color:#4ade80">MATURED</span> &middot; '+md.totalDays+' days &middot; '+md.turns+' turns'+(md.peakTemp?' &middot; Peak '+Math.round(md.peakTemp)+'°F':'');}var sd=getPileStartDate(p);return'DAY '+(p.entries.length?Math.floor((Date.now()-sd.getTime())/86400000)+1:0)+' &middot; '+new Date(p.created).toLocaleDateString();})()+'</div>'+
+          '<div class="hd" style="font-size:1.3rem;color:#fff">'+escapeHtml(p.name)+turnNowBadge+statusPill+'</div>'+
+          '<div class="mono" style="font-size:0.62rem;color:#555;margin-top:0.15rem">'+(function(){if(p.status==="completed"&&p.maturityData){var md=p.maturityData;return'<span style="color:#4ade80">MATURED</span> &middot; '+escapeHtml(md.totalDays)+' days &middot; '+escapeHtml(md.turns)+' turns'+(md.peakTemp?' &middot; Peak '+Math.round(md.peakTemp)+'°F':'');}var sd=getPileStartDate(p);return'DAY '+(p.entries.length?Math.floor((Date.now()-sd.getTime())/86400000)+1:0)+' &middot; '+new Date(p.created).toLocaleDateString();})()+'</div>'+
           sinceHtml+
           stageBadges+
         '</div>'+
@@ -2238,9 +2244,9 @@ function renderPileCard(p){
       '</div>'+
       timerHtml+
       '<div style="display:flex;gap:0.5rem;margin-top:0.75rem;border-top:1px solid #111;padding-top:0.6rem">'+
-        '<button onclick="event.stopPropagation();renamePile(\''+p.id+'\')" class="btn-sm" style="font-size:0.62rem">RENAME</button>'+
-        '<button onclick="event.stopPropagation();togglePileStatus(\''+p.id+'\')" class="btn-sm" style="font-size:0.62rem">'+(isCompleted?"MARK ACTIVE":"MARK MATURED")+'</button>'+
-        '<button onclick="event.stopPropagation();deletePile(\''+p.id+'\')" class="btn-sm" style="font-size:0.62rem;color:#9a4a4a;border-color:#3a1a1a">DELETE</button>'+
+        '<button onclick="event.stopPropagation();renamePile(\''+escJs(p.id)+'\')" class="btn-sm" style="font-size:0.62rem">RENAME</button>'+
+        '<button onclick="event.stopPropagation();togglePileStatus(\''+escJs(p.id)+'\')" class="btn-sm" style="font-size:0.62rem">'+(isCompleted?"MARK ACTIVE":"MARK MATURED")+'</button>'+
+        '<button onclick="event.stopPropagation();deletePile(\''+escJs(p.id)+'\')" class="btn-sm" style="font-size:0.62rem;color:#9a4a4a;border-color:#3a1a1a">DELETE</button>'+
       '</div>'+
     '</div>';
 }
@@ -2338,7 +2344,9 @@ function showToast(msg,undoFn,duration){
   // The UNDO button is only rendered when there is something to undo. Before this it was
   // hardcoded, so any informational toast (e.g. Group D's import confirmation) showed a
   // dead UNDO that did nothing.
-  toast.innerHTML='<span class="toast-msg">'+msg+'</span>'+(undoFn?'<button class="toast-btn" id="toast-undo-btn">UNDO</button>':'');
+  // msg is set as TEXT, never markup: callers pass pile names and account emails.
+  toast.innerHTML='<span class="toast-msg"></span>'+(undoFn?'<button class="toast-btn" id="toast-undo-btn">UNDO</button>':'');
+  toast.firstChild.textContent=msg;
   container.appendChild(toast);
   var undoBtn=document.getElementById("toast-undo-btn");
   if(undoBtn)undoBtn.onclick=function(){
@@ -2407,38 +2415,38 @@ function renderCatItems(cat,mode){
       '<div style="display:grid;grid-template-columns:1fr 80px 32px;gap:0.5rem;margin-bottom:0.5rem;align-items:end">'+
         '<div style="position:relative">'+
           '<label class="lbl">INGREDIENT</label>'+
-          '<input value="'+(item.name||"")+'" placeholder="'+placeholder+'" '+
-            'id="'+prefix+'-iname-'+item.id+'" '+
-            'oninput="updateIngItem(\''+cat.key+'\',\''+item.id+'\',\'name\',this.value,\''+mode+'\');showSuggFor(\''+cat.key+'\',\''+item.id+'\',\''+prefix+'\',\''+mode+'\')" '+
-            'onfocus="showSuggFor(\''+cat.key+'\',\''+item.id+'\',\''+prefix+'\',\''+mode+'\')" '+
-            'onblur="setTimeout(function(){hideSugg(\''+prefix+'-'+item.id+'\');},200)"/>'+
-          '<div id="sugg-'+prefix+'-'+item.id+'" class="dropdown-list"></div>'+
+          '<input value="'+escapeHtml(item.name||"")+'" placeholder="'+placeholder+'" '+
+            'id="'+prefix+'-iname-'+escapeHtml(item.id)+'" '+
+            'oninput="updateIngItem(\''+cat.key+'\',\''+escJs(item.id)+'\',\'name\',this.value,\''+mode+'\');showSuggFor(\''+cat.key+'\',\''+escJs(item.id)+'\',\''+prefix+'\',\''+mode+'\')" '+
+            'onfocus="showSuggFor(\''+cat.key+'\',\''+escJs(item.id)+'\',\''+prefix+'\',\''+mode+'\')" '+
+            'onblur="setTimeout(function(){hideSugg(\''+prefix+'-'+escJs(item.id)+'\');},200)"/>'+
+          '<div id="sugg-'+prefix+'-'+escapeHtml(item.id)+'" class="dropdown-list"></div>'+
         '</div>'+
         '<div><label class="lbl">'+volUnitLabel()+'</label>'+
-          '<input type="number" value="'+(item.volume||"")+'" placeholder="0" id="'+prefix+'-ivol-'+item.id+'" '+
-            'oninput="updateIngItem(\''+cat.key+'\',\''+item.id+'\',\'volume\',this.value,\''+mode+'\')"/>'+
-          '<div id="'+prefix+'-ibkt-'+item.id+'" class="mono" style="font-size:0.57rem;color:#555;margin-top:0.1rem;text-align:right">'+
-            (item.volume&&parseFloat(item.volume)>0?(function(){var n=containerCount(item.volume,containerUnit);return n?n+' × '+containerUnit.name:'';})():'')+'</div>'+
+          '<input type="number" value="'+escapeHtml(item.volume||"")+'" placeholder="0" id="'+prefix+'-ivol-'+escapeHtml(item.id)+'" '+
+            'oninput="updateIngItem(\''+cat.key+'\',\''+escJs(item.id)+'\',\'volume\',this.value,\''+mode+'\')"/>'+
+          '<div id="'+prefix+'-ibkt-'+escapeHtml(item.id)+'" class="mono" style="font-size:0.57rem;color:#555;margin-top:0.1rem;text-align:right">'+
+            (item.volume&&parseFloat(item.volume)>0?(function(){var n=containerCount(item.volume,containerUnit);return n?n+' × '+escapeHtml(containerUnit.name):'';})():'')+'</div>'+
           '</div>'+
-        '<button onclick="removeCatItem(\''+cat.key+'\',\''+item.id+'\',\''+mode+'\')" '+
+        '<button onclick="removeCatItem(\''+cat.key+'\',\''+escJs(item.id)+'\',\''+mode+'\')" '+
           'style="background:none;border:1px solid #222;color:#555;cursor:pointer;border-radius:3px;width:32px;height:38px;font-size:0.9rem;align-self:end">&times;</button>'+
       '</div>'+
       '<label class="lbl">NOTES</label>'+
-      '<input value="'+(item.notes||"")+'" placeholder="Source, condition, smell..." id="'+prefix+'-inote-'+item.id+'" '+
+      '<input value="'+escapeHtml(item.notes||"")+'" placeholder="Source, condition, smell..." id="'+prefix+'-inote-'+escapeHtml(item.id)+'" '+
         'style="margin-bottom:0.6rem" '+
-        'oninput="updateIngItem(\''+cat.key+'\',\''+item.id+'\',\'notes\',this.value,\''+mode+'\')"/>'+
+        'oninput="updateIngItem(\''+cat.key+'\',\''+escJs(item.id)+'\',\'notes\',this.value,\''+mode+'\')"/>'+
       '<div style="background:#000;border:1px solid #111;border-radius:3px;padding:0.5rem">'+
         '<div style="font-size:0.58rem;color:#555;letter-spacing:0.1em;margin-bottom:0.4rem">N RATIO (total = 100%)</div>'+
         renderRatioSliders(item,prefix,mode)+
-        '<div style="display:flex;gap:2px;margin-top:0.35rem;height:4px;border-radius:2px;overflow:hidden" id="'+prefix+'-rbar-'+item.id+'">'+
-          '<div style="flex:'+(item.fastN||0)+';background:#ef4444"></div>'+
-          '<div style="flex:'+(item.slowN||0)+';background:#4ade80"></div>'+
-          '<div style="flex:'+(item.brown||0)+';background:#d97706"></div>'+
+        '<div style="display:flex;gap:2px;margin-top:0.35rem;height:4px;border-radius:2px;overflow:hidden" id="'+prefix+'-rbar-'+escapeHtml(item.id)+'">'+
+          '<div style="flex:'+escapeHtml(item.fastN||0)+';background:#ef4444"></div>'+
+          '<div style="flex:'+escapeHtml(item.slowN||0)+';background:#4ade80"></div>'+
+          '<div style="flex:'+escapeHtml(item.brown||0)+';background:#d97706"></div>'+
         '</div>'+
-        '<div style="display:flex;justify-content:space-between;margin-top:0.25rem" id="'+prefix+'-rlbl-'+item.id+'">'+
-          '<span class="mono" style="font-size:0.58rem;color:#ef4444">F '+(item.fastN||0)+'%</span>'+
-          '<span class="mono" style="font-size:0.58rem;color:#4ade80">S '+(item.slowN||0)+'%</span>'+
-          '<span class="mono" style="font-size:0.58rem;color:#d97706">B '+(item.brown||0)+'%</span>'+
+        '<div style="display:flex;justify-content:space-between;margin-top:0.25rem" id="'+prefix+'-rlbl-'+escapeHtml(item.id)+'">'+
+          '<span class="mono" style="font-size:0.58rem;color:#ef4444">F '+escapeHtml(item.fastN||0)+'%</span>'+
+          '<span class="mono" style="font-size:0.58rem;color:#4ade80">S '+escapeHtml(item.slowN||0)+'%</span>'+
+          '<span class="mono" style="font-size:0.58rem;color:#d97706">B '+escapeHtml(item.brown||0)+'%</span>'+
         '</div>'+
       '</div>'+
     '</div>';
@@ -2451,13 +2459,13 @@ function renderRatioSliders(item,prefix,mode){
   return defs.map(function(d){
     return '<div class="ratio-row">'+
       '<span class="ratio-lbl" style="color:'+d.color+'">'+d.label+'</span>'+
-      '<button class="lock-btn" onclick="toggleIngLock(\''+item.id+'\',\''+d.key+'\',\''+prefix+'\',\''+mode+'\')">'+(item[d.key+"_locked"]?"\u{1F512}":"\u{1F513}")+'</button>'+
-      '<input type="range" min="0" max="100" step="5" value="'+(item[d.key]||0)+'" '+
-        'style="flex:1;--rc:'+d.color+';--pct:'+(item[d.key]||0)+'%" '+
-        'id="'+prefix+'-ratio-'+item.id+'-'+d.key+'" '+
+      '<button class="lock-btn" onclick="toggleIngLock(\''+escJs(item.id)+'\',\''+d.key+'\',\''+prefix+'\',\''+mode+'\')">'+(item[d.key+"_locked"]?"\u{1F512}":"\u{1F513}")+'</button>'+
+      '<input type="range" min="0" max="100" step="5" value="'+escapeHtml(item[d.key]||0)+'" '+
+        'style="flex:1;--rc:'+d.color+';--pct:'+escapeHtml(item[d.key]||0)+'%" '+
+        'id="'+prefix+'-ratio-'+escapeHtml(item.id)+'-'+d.key+'" '+
         (item[d.key+"_locked"]?'disabled':'')+' '+
-        'oninput="onIngRatioChange(\''+item.id+'\',\''+d.key+'\',this.value,\''+prefix+'\',\''+mode+'\')"/>'+
-      '<span class="ratio-val" style="color:'+d.color+'" id="'+prefix+'-rval-'+item.id+'-'+d.key+'">'+(item[d.key]||0)+'%</span>'+
+        'oninput="onIngRatioChange(\''+escJs(item.id)+'\',\''+d.key+'\',this.value,\''+prefix+'\',\''+mode+'\')"/>'+
+      '<span class="ratio-val" style="color:'+d.color+'" id="'+prefix+'-rval-'+escapeHtml(item.id)+'-'+d.key+'">'+escapeHtml(item[d.key]||0)+'%</span>'+
     '</div>';
   }).join("");
 }
@@ -2558,7 +2566,7 @@ function showSuggFor(catKey,itemId,prefix,mode){
   var sugg=q?h.filter(function(x){return x.toLowerCase().includes(q.toLowerCase())&&x.toLowerCase()!==q.toLowerCase();}).slice(0,8):h.slice(0,8);
   var el=document.getElementById("sugg-"+prefix+"-"+itemId);if(!el)return;
   if(!sugg.length){el.classList.remove("open");return;}
-  el.innerHTML=sugg.map(function(s){return '<div class="dropdown-item" onmousedown="pickSuggFor(\''+catKey+'\',\''+itemId+'\',\''+s.replace(/'/g,"\\'")+'\',\''+prefix+'\',\''+mode+'\')">'+s+'</div>';}).join("");
+  el.innerHTML=sugg.map(function(s){return '<div class="dropdown-item" data-v="'+escapeHtml(s)+'" onmousedown="pickSuggFor(\''+catKey+'\',\''+escJs(itemId)+'\',this.getAttribute(\'data-v\'),\''+prefix+'\',\''+mode+'\')">'+escapeHtml(s)+'</div>';}).join("");
   el.classList.add("open");
 }
 function hideSugg(id){var el=document.getElementById("sugg-"+id);if(el)el.classList.remove("open");}
@@ -2614,9 +2622,9 @@ function renderRecipesPanel(){
   var panel=document.getElementById("recipes-panel");if(!recipes.length){panel.classList.add("hidden");return;}
   panel.classList.remove("hidden");
   document.getElementById("recipes-list").innerHTML=recipes.map(function(r){
-    return '<div onclick="loadRecipe(\''+r.id+'\')" style="display:flex;justify-content:space-between;align-items:center;padding:0.65rem 0.4rem;border-top:1px solid #111;cursor:pointer;border-radius:2px" onmouseover="this.style.background=\'#111\'" onmouseout="this.style.background=\'transparent\'">'+
-      '<div><div style="font-size:0.85rem;color:#ccc">'+r.name+'</div>'+
-      '<div class="mono" style="font-size:0.62rem;color:#555">'+totVol(r.materials).toFixed(1)+' gal &middot; '+r.saved+'</div></div>'+
+    return '<div onclick="loadRecipe(\''+escJs(r.id)+'\')" style="display:flex;justify-content:space-between;align-items:center;padding:0.65rem 0.4rem;border-top:1px solid #111;cursor:pointer;border-radius:2px" onmouseover="this.style.background=\'#111\'" onmouseout="this.style.background=\'transparent\'">'+
+      '<div><div style="font-size:0.85rem;color:#ccc">'+escapeHtml(r.name)+'</div>'+
+      '<div class="mono" style="font-size:0.62rem;color:#555">'+totVol(r.materials).toFixed(1)+' gal &middot; '+escapeHtml(r.saved)+'</div></div>'+
       '<span class="mono" style="font-size:0.62rem;color:#555;flex-shrink:0">LOAD ›</span>'+
     '</div>';
   }).join("");
@@ -2637,9 +2645,9 @@ function renderSettingsRecipes(){
     return;
   }
   list.innerHTML=recipes.map(function(r){
-    return '<div onclick="loadRecipeFromSettings(\''+r.id+'\')" style="display:flex;justify-content:space-between;align-items:center;padding:0.65rem 0.4rem;border-top:1px solid #111;cursor:pointer;border-radius:2px" onmouseover="this.style.background=\'#111\'" onmouseout="this.style.background=\'transparent\'">'+
-      '<div><div style="font-size:0.85rem;color:#ccc">'+r.name+'</div>'+
-      '<div class="mono" style="font-size:0.62rem;color:#555">'+totVol(r.materials).toFixed(1)+' gal &middot; '+r.saved+'</div></div>'+
+    return '<div onclick="loadRecipeFromSettings(\''+escJs(r.id)+'\')" style="display:flex;justify-content:space-between;align-items:center;padding:0.65rem 0.4rem;border-top:1px solid #111;cursor:pointer;border-radius:2px" onmouseover="this.style.background=\'#111\'" onmouseout="this.style.background=\'transparent\'">'+
+      '<div><div style="font-size:0.85rem;color:#ccc">'+escapeHtml(r.name)+'</div>'+
+      '<div class="mono" style="font-size:0.62rem;color:#555">'+totVol(r.materials).toFixed(1)+' gal &middot; '+escapeHtml(r.saved)+'</div></div>'+
       '<span class="mono" style="font-size:0.62rem;color:#555;flex-shrink:0">LOAD ›</span>'+
     '</div>';
   }).join("");
@@ -2669,7 +2677,7 @@ function validatePileSetup(){
       var hasVol=item.volume&&parseFloat(item.volume)>0;
       if(hasName&&!hasVol){
         if(volInp)volInp.classList.add("error");
-        errors.push(cat.label+': "'+item.name+'" needs a volume');
+        errors.push(cat.label+': "'+escapeHtml(item.name)+'" needs a volume');
       } else if(hasVol&&!hasName){
         if(nameInp)nameInp.classList.add("error");
         errors.push(cat.label+': volume entered but ingredient name is missing');
@@ -2791,7 +2799,7 @@ function populateSiteSelect(selectId,selectedId){
   var sel=document.getElementById(selectId);if(!sel)return;
   var opts='<option value="">\u2014 No site \u2014</option>';
   sites.forEach(function(s){
-    opts+='<option value="'+s.id+'"'+(s.id===selectedId?" selected":"")+'>'+escapeHtml(s.name)+'</option>';
+    opts+='<option value="'+escapeHtml(s.id)+'"'+(s.id===selectedId?" selected":"")+'>'+escapeHtml(s.name)+'</option>';
   });
   sel.innerHTML=opts;
 }
@@ -3140,7 +3148,7 @@ function renderStatusCard(pile,sorted,lat,band){
   var canSchedule=t&&t.deadline&&!isDone;
   var calBtnHTML;
   if(canSchedule){
-    calBtnHTML='<button onclick="addToCalendar(\''+pile.name.replace(/\x27/g,"\\\\x27")+'\','+t.deadline.getTime()+')" style="margin-top:0.9rem;width:100%;padding:0.65rem;background:none;border:1px solid #f97316;color:#f97316;border-radius:3px;cursor:pointer;font-family:Inter,sans-serif;font-size:0.78rem;font-weight:600;letter-spacing:0.05em">\u23F0 SET CALENDAR REMINDER \u00B7 '+fmtDate(t.deadline)+'</button>';
+    calBtnHTML='<button onclick="addToCalendar(\''+escJs(pile.id)+'\','+t.deadline.getTime()+')" style="margin-top:0.9rem;width:100%;padding:0.65rem;background:none;border:1px solid #f97316;color:#f97316;border-radius:3px;cursor:pointer;font-family:Inter,sans-serif;font-size:0.78rem;font-weight:600;letter-spacing:0.05em">\u23F0 SET CALENDAR REMINDER \u00B7 '+fmtDate(t.deadline)+'</button>';
   } else {
     calBtnHTML='<button disabled style="margin-top:0.9rem;width:100%;padding:0.65rem;background:none;border:1px solid #222;color:#333;border-radius:3px;cursor:not-allowed;font-family:Inter,sans-serif;font-size:0.78rem;font-weight:600;letter-spacing:0.05em">\u23F0 SET CALENDAR REMINDER</button>';
   }
@@ -3617,7 +3625,7 @@ function toggleCard(id){
   if(btn)btn.textContent=collapsedCards[id]?"+":"−";
 }
 function cardHeader(id,label,extraHtml){
-  var btn='<button id="card-btn-'+id+'" onclick="toggleCard(\''+id+'\')" style="background:none;border:none;color:#555;cursor:pointer;font-size:1rem;line-height:1;padding:0;flex-shrink:0">−</button>';
+  var btn='<button id="card-btn-'+id+'" onclick="toggleCard(\''+escJs(id)+'\')" style="background:none;border:none;color:#555;cursor:pointer;font-size:1rem;line-height:1;padding:0;flex-shrink:0">−</button>';
   return '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem">'+(extraHtml||'<div class="hd" style="font-size:0.8rem;color:#555;letter-spacing:0.15em">'+label+'</div>')+btn+'</div>';
 }
 function toggleDelta(){
@@ -3754,20 +3762,20 @@ function renderRecipeSummary(pile){
       var fn=i.fastN||0,sn=i.slowN||0,br=i.brown||0;
       if(fn+sn+br===0&&i.name){var p=getPreset(i.name);if(p){fn=p.fastN;sn=p.slowN;br=p.brown;}}
       var hasBadge=fn+sn+br>0;
-      var notesLine=i.notes?'<div style="font-size:0.72rem;color:#555;margin-top:0.15rem">'+i.notes+'</div>':"";
+      var notesLine=i.notes?'<div style="font-size:0.72rem;color:#555;margin-top:0.15rem">'+escapeHtml(i.notes)+'</div>':"";
       var badge=hasBadge?'<div style="display:flex;gap:0.4rem;margin-top:0.3rem">'+
-        '<span class="mono" style="font-size:0.62rem;color:#ef4444;background:#1a0808;padding:0.1rem 0.35rem;border-radius:2px">F '+fn+'%</span>'+
-        '<span class="mono" style="font-size:0.62rem;color:#4ade80;background:#081a08;padding:0.1rem 0.35rem;border-radius:2px">S '+sn+'%</span>'+
-        '<span class="mono" style="font-size:0.62rem;color:#d97706;background:#1a1008;padding:0.1rem 0.35rem;border-radius:2px">B '+br+'%</span>'+
+        '<span class="mono" style="font-size:0.62rem;color:#ef4444;background:#1a0808;padding:0.1rem 0.35rem;border-radius:2px">F '+escapeHtml(fn)+'%</span>'+
+        '<span class="mono" style="font-size:0.62rem;color:#4ade80;background:#081a08;padding:0.1rem 0.35rem;border-radius:2px">S '+escapeHtml(sn)+'%</span>'+
+        '<span class="mono" style="font-size:0.62rem;color:#d97706;background:#1a1008;padding:0.1rem 0.35rem;border-radius:2px">B '+escapeHtml(br)+'%</span>'+
       '</div>':"";
       var iVol=i.volume&&parseFloat(i.volume)>0?parseFloat(i.volume):null;
       var iCount=iVol?containerCount(i.volume,pCU):null;
       return '<div style="padding:0.55rem 0.75rem;border-top:1px solid #0a0a0a">'+
         '<div style="display:flex;justify-content:space-between;align-items:flex-start">'+
-          '<span style="font-size:0.88rem;color:#ddd;flex:1">'+(i.name||"")+'</span>'+
+          '<span style="font-size:0.88rem;color:#ddd;flex:1">'+escapeHtml(i.name||"")+'</span>'+
           '<div style="text-align:right;flex-shrink:0;margin-left:0.75rem">'+
             '<div class="mono" style="font-size:0.88rem;color:#f59e0b;font-weight:600">'+(iVol?iVol.toFixed(1)+" "+pVL:"")+'</div>'+
-            (iCount?'<div class="mono" style="font-size:0.68rem;color:#666;margin-top:0.1rem">'+iCount+' × '+pCU.name+'</div>':"")+
+            (iCount?'<div class="mono" style="font-size:0.68rem;color:#666;margin-top:0.1rem">'+iCount+' × '+escapeHtml(pCU.name)+'</div>':"")+
           '</div>'+
         '</div>'+notesLine+badge+
       '</div>';
@@ -3886,7 +3894,7 @@ function renderLogTable(sorted,pile){
   var thead='<thead><tr>'+headers.map(function(h){return '<th class="mono" style="text-align:left;padding:0.3rem 0.4rem;border-bottom:1px solid #111;font-weight:normal;color:#555;font-size:0.7rem;letter-spacing:0.05em">'+h+'</th>';}).join("")+'</tr></thead>';
   var sortedDisplay=entriesSortMode==="oldest"?sorted.slice():sorted.slice().reverse();
   var tbody='<tbody>'+sortedDisplay.map(function(en,i){
-    var moistCell=en.moisture!=null?'<span style="background:'+mColor(en.moisture)+';color:#fff;padding:0.05rem 0.25rem;border-radius:2px;font-family:Share Tech Mono,monospace;font-size:0.72rem">'+en.moisture+'%</span>':"-";
+    var moistCell=en.moisture!=null?'<span style="background:'+mColor(en.moisture)+';color:#fff;padding:0.05rem 0.25rem;border-radius:2px;font-family:Share Tech Mono,monospace;font-size:0.72rem">'+escapeHtml(en.moisture)+'%</span>':"-";
     var earliestTs=sorted.length?new Date(sorted[0].ts):new Date(pile.created);
     var earliestDay=new Date(earliestTs.getFullYear(),earliestTs.getMonth(),earliestTs.getDate());
     var entryDate=new Date(en.ts);
@@ -3902,8 +3910,8 @@ function renderLogTable(sorted,pile){
     var avgCell='<td class="mono" style="padding:0.3rem 0.4rem;color:'+avgColor+';font-weight:bold;font-size:0.8rem">'+(avgV!=null?dispStr(avgV):"-")+'</td>';
     return '<tr style="border-bottom:1px solid #080808">'+
       '<td class="mono" style="padding:0.3rem 0.4rem;color:#555;font-size:0.8rem">'+dayNum+'</td>'+
-      '<td class="mono" style="padding:0.3rem 0.4rem;color:#555;font-size:0.8rem">'+en.date+'</td>'+
-      '<td class="mono" style="padding:0.3rem 0.4rem;color:#555;font-size:0.8rem">'+(en.time||"-")+'</td>'+
+      '<td class="mono" style="padding:0.3rem 0.4rem;color:#555;font-size:0.8rem">'+escapeHtml(en.date)+'</td>'+
+      '<td class="mono" style="padding:0.3rem 0.4rem;color:#555;font-size:0.8rem">'+escapeHtml(en.time||"-")+'</td>'+
       '<td class="mono" style="padding:0.3rem 0.4rem;color:#f59e0b;font-size:0.8rem">'+(en.ambient!=null?dispStr(en.ambient):"-")+'</td>'+
       apiCell+
       avgCell+
@@ -3913,7 +3921,7 @@ function renderLogTable(sorted,pile){
       c4Cell+
       '<td style="padding:0.3rem 0.4rem">'+moistCell+'</td>'+
       '<td class="mono" style="padding:0.3rem 0.4rem;color:'+(en.turned?"#f97316":"#1a1a1a")+';font-size:0.8rem">'+(en.turned?((sorted.length&&en.id===sorted[0].id)?"BUILT":"YES"):"-")+(en.watered?' <span title="watered" style="color:#3b82f6">\uD83D\uDCA7</span>':"")+'</td>'+
-      '<td style="padding:0.3rem 0.3rem"><button onclick="openEdit(\''+en.id+'\')" class="btn-sm" style="padding:0.2rem 0.4rem;font-size:0.66rem">EDIT</button></td>'+
+      '<td style="padding:0.3rem 0.3rem"><button onclick="openEdit(\''+escJs(en.id)+'\')" class="btn-sm" style="padding:0.2rem 0.4rem;font-size:0.66rem">EDIT</button></td>'+
     '</tr>';
   }).join("")+'</tbody>';
   table.innerHTML=thead+tbody;
@@ -4036,7 +4044,12 @@ function addToHist(cat,name){
   if(!ingHist[cat].includes(name))ingHist[cat].unshift(name);
   if(ingHist[cat].length>50)ingHist[cat].pop();
 }
-function addToCalendar(name,ms){
+// Takes the pile ID, not its name: the inline onclick used to carry the name inside a JS
+// string, where a double quote broke out of the attribute. CR/LF are stripped from the
+// name so it cannot inject extra ICS fields.
+function addToCalendar(pileId,ms){
+  var cp=piles.find(function(x){return x.id===pileId;});
+  var name=String(cp?cp.name:"compost pile").replace(/[\r\n]+/g," ");
   var deadline=new Date(ms);
   function fmt(d){return d.toISOString().replace(/[-:.]/g,"").slice(0,15)+"Z";}
   var ics="BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\n"+
@@ -6699,7 +6712,7 @@ async function handleScanPhotos(event){
       {label:"CORE 3",val:parsed.core3,color:"#a855f7"},
     ];
     results.innerHTML=rows.map(function(r){
-      var v=r.val!=null?(tempUnit==="C"?toC(r.val).toFixed(1):r.val)+"°"+tempUnit:"— not detected";
+      var v=r.val!=null?escapeHtml(tempUnit==="C"?toC(r.val).toFixed(1):r.val)+"°"+tempUnit:"— not detected";
       var src=r.label==="AMBIENT"?"digital display":"analog gauge";
       return '<div style="display:flex;justify-content:space-between;align-items:center;padding:0.6rem 0;border-bottom:1px solid #111">'+
         '<div><span class="mono" style="font-size:0.85rem;color:'+r.color+'">'+r.label+'</span>'+
@@ -6707,10 +6720,10 @@ async function handleScanPhotos(event){
         '<span class="mono" style="font-size:1.1rem;color:'+(r.val!=null?r.color:"#333")+'">'+v+'</span>'+
       '</div>';
     }).join("")+
-    (parsed.notes?'<div class="mono" style="font-size:0.6rem;color:#555;margin-top:0.75rem;padding:0.5rem;background:#050505;border-radius:3px">NOTE: '+parsed.notes+'</div>':"")+
+    (parsed.notes?'<div class="mono" style="font-size:0.6rem;color:#555;margin-top:0.75rem;padding:0.5rem;background:#050505;border-radius:3px">NOTE: '+escapeHtml(parsed.notes)+'</div>':"")+
     '<div style="display:flex;align-items:center;gap:0.4rem;margin-top:0.75rem">'+
       '<div style="width:8px;height:8px;border-radius:50%;background:'+confColor+'"></div>'+
-      '<span class="mono" style="font-size:0.62rem;color:'+confColor+'">'+parsed.confidence.toUpperCase()+' CONFIDENCE</span>'+
+      '<span class="mono" style="font-size:0.62rem;color:'+confColor+'">'+escapeHtml(String(parsed.confidence||"unknown").toUpperCase())+' CONFIDENCE</span>'+
     '</div>';
 
     status.textContent="";
@@ -6725,7 +6738,7 @@ async function handleScanPhotos(event){
   }catch(err){
     console.error("Scan error:",err);
     status.textContent="";
-    results.innerHTML='<div class="mono" style="color:#ef4444;font-size:0.8rem">Error reading photos: '+err.message+'<br><br>Please enter temperatures manually.</div>';
+    results.innerHTML='<div class="mono" style="color:#ef4444;font-size:0.8rem">Error reading photos: '+escapeHtml(err&&err.message)+'<br><br>Please enter temperatures manually.</div>';
     actions.style.display="none";
   }
 }

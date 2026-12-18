@@ -4174,6 +4174,15 @@ function deleteEntry(){
   });
 }
 
+// Spreadsheet formula injection guard. A TEXT cell starting with = + - @ tab or CR is run
+// as a formula by Excel/Sheets/Numbers (e.g. a note of =HYPERLINK(...)), so it gets a
+// leading single quote, which those apps treat as "this is text". Numbers, including
+// negative temperatures and numeric strings like "-5", are left alone so they stay numbers.
+function csvSafeCell(v){
+  if(typeof v!=="string")return v;
+  if(/^-?\d+(\.\d+)?$/.test(v))return v;
+  return /^[=+\-@\t\r]/.test(v)?"'"+v:v;
+}
 function exportCSV(){
   document.getElementById("export-menu").classList.add("hidden");
   var pile=getActivePile();if(!pile)return;
@@ -4187,7 +4196,7 @@ function exportCSV(){
       e.moisture||"",e.turned?"YES":"",band?band.label:"",
       (e.notes||"").replace(/,/g,";")]);
   });
-  var csv=rows.map(function(r){return r.join(",");}).join("\n");
+  var csv=rows.map(function(r){return r.map(csvSafeCell).join(",");}).join("\n");
   var a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
   a.download=pile.name.replace(/\s+/g,"-")+"-log.csv";

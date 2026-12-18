@@ -204,6 +204,32 @@ t("toast message is set as text, not markup",function(){
   if(out.indexOf("<img")>=0)throw new Error("toast markup contains the pile name as HTML: "+out.slice(0,120));
 });
 
+// ---- spreadsheet formula injection (CSV export) ----
+t("CSV export: formula-leading text cells are neutralised, numbers stay numbers",function(){
+  setState();
+  let blobs=[];
+  sandbox.Blob=function(parts){blobs.push(parts.join(""));};
+  vm.runInContext("activeId=piles[2].id;"+
+    "piles[2].entries=[{id:'e1',ts:new Date(Date.now()-7200000).toISOString(),date:'@SUM(A1)',time:'+1+1',"+
+    "ambient:-5,core1:140,core2:-3.5,core3:150,moisture:50,turned:false,notes:'=HYPERLINK(\"http://x\",\"y\")'},"+
+    "{id:'e2',ts:new Date(Date.now()-3600000).toISOString(),date:'2026-01-02',time:'09:00',"+
+    "ambient:'-7',core1:141,core2:142,core3:143,moisture:51,turned:true,notes:'-cmd|calc'}];"+
+    "exportCSV();",sandbox);
+  if(blobs.length!==1)throw new Error("exportCSV produced "+blobs.length+" files");
+  const rows=blobs[0].split("\n").map(function(r){return r.split(",");});
+  const bad=[];
+  rows.slice(1).forEach(function(r,ri){r.forEach(function(c,ci){
+    if(/^[=+@\t\r]/.test(c))bad.push("row "+(ri+1)+" col "+(ci+1)+": "+c);
+    if(/^-/.test(c)&&!/^-?\d+(\.\d+)?$/.test(c))bad.push("row "+(ri+1)+" col "+(ci+1)+": "+c);
+  });});
+  if(bad.length)throw new Error("formula cells exported: "+bad.join(" | "));
+  // Negative numbers must survive as numbers, not quoted text.
+  if(rows[1][3]!=="-5")throw new Error("negative ambient changed: "+rows[1][3]);
+  if(rows[1][6]!=="-3.5")throw new Error("negative core changed: "+rows[1][6]);
+  if(rows[2][3]!=="-7")throw new Error("numeric-string ambient changed: "+rows[2][3]);
+  if(rows[1][1]!=="'@SUM(A1)"||rows[2][14]!=="'-cmd|calc")throw new Error("expected quote prefix, got "+rows[1][1]+" / "+rows[2][14]);
+});
+
 // Photo scan: notes/confidence/values come back from an external API. Async, so it runs
 // last and the summary is printed after it settles.
 function scanTest(){

@@ -3324,7 +3324,11 @@ function renderChart(sorted){
     var maxLabels=Math.max(4,Math.floor(wpx2/55));
     if(dayTicks.length>maxLabels){
       var stride=Math.ceil(dayTicks.length/maxLabels);
-      axisTicks=dayTicks.filter(function(_,i){return i%stride===0||i===dayTicks.length-1;});
+      // Always label the last day, but drop a stride label less than 3/4 of a stride before
+      // it (v3.85a: "Day 29Day 30" overprinted when the forced last label sat right after
+      // one). 3/4 of the ~55px stride still clears a "Day NN" label.
+      var lastTi=dayTicks.length-1,minGap=Math.ceil(stride*0.75);
+      axisTicks=dayTicks.filter(function(_,i){return (i%stride===0&&lastTi-i>=minGap)||i===lastTi;});
     }
   }
   var turnAnnotations={};

@@ -238,7 +238,7 @@ input[type="date"].temp-input,input[type="time"].temp-input{-webkit-appearance:n
       <div style="display:flex;align-items:center;gap:0.4rem"><div style="width:16px;height:3px;background:#a855f7;border-radius:1px"></div><span class="mono" style="font-size:0.65rem;color:#999">CORE 3</span></div>
       <div style="display:flex;align-items:center;gap:0.4rem"><div style="width:16px;height:3px;background:#1e88e5;border-radius:1px"></div><span class="mono" style="font-size:0.65rem;color:#999">MOISTURE</span></div>
       <div style="display:flex;align-items:center;gap:0.4rem"><div style="width:16px;height:3px;background:#f97316;border-radius:1px"></div><span class="mono" style="font-size:0.65rem;color:#999">TURN</span></div>
-      <div style="display:flex;align-items:center;gap:0.4rem"><div style="width:16px;height:3px;border-top:2px dashed #3b82f6"></div><span class="mono" style="font-size:0.65rem;color:#93c5fd">WATER L/M/H = LIGHT/MEDIUM/HEAVY</span></div>
+      <div id="legend-water" style="display:none;align-items:center;gap:0.4rem"><div style="width:16px;height:3px;border-top:2px dashed #3b82f6"></div><span class="mono" style="font-size:0.65rem;color:#93c5fd">WATER L/M/H = LIGHT/MEDIUM/HEAVY &middot; W = AMOUNT NOT RECORDED</span></div>
       <div id="legend-ambient" style="display:flex;align-items:center;gap:0.4rem;display:none"><div style="width:16px;height:3px;background:#f59e0b;border-radius:1px;border-top:1px dashed #f59e0b"></div><span class="mono" style="font-size:0.65rem;color:#f59e0b">AMBIENT</span></div>
       <div id="legend-ambient-api" style="display:flex;align-items:center;gap:0.4rem;display:none"><div style="width:16px;height:3px;background:#fbbf24;border-radius:1px;border-top:1px dotted #fbbf24"></div><span class="mono" style="font-size:0.65rem;color:#fbbf24">AMBIENT API</span></div>
       <div id="legend-delta" style="display:none;align-items:center;gap:0.4rem"><div style="width:16px;height:3px;background:#06b6d4;border-radius:1px"></div><span class="mono" style="font-size:0.65rem;color:#06b6d4">DELTA</span></div>
@@ -3342,6 +3342,9 @@ function renderChart(sorted){
   // solid background hid one of them. One letter keeps the extent ~13px. The amount letter
   // and quantity are shown next to the droplet in the entries table, and in the PDF tables.
   var waterSeq=0;
+  // The key under the chart only appears when there is a water marker to explain.
+  var legendWater=document.getElementById("legend-water");
+  if(legendWater)legendWater.style.display=sorted.some(function(e){return e.watered;})?"flex":"none";
   sorted.forEach(function(e,i){
     if(e.watered){
       var wx=xVal(e);

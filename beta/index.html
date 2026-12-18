@@ -238,6 +238,7 @@ input[type="date"].temp-input,input[type="time"].temp-input{-webkit-appearance:n
       <div style="display:flex;align-items:center;gap:0.4rem"><div style="width:16px;height:3px;background:#a855f7;border-radius:1px"></div><span class="mono" style="font-size:0.65rem;color:#999">CORE 3</span></div>
       <div style="display:flex;align-items:center;gap:0.4rem"><div style="width:16px;height:3px;background:#1e88e5;border-radius:1px"></div><span class="mono" style="font-size:0.65rem;color:#999">MOISTURE</span></div>
       <div style="display:flex;align-items:center;gap:0.4rem"><div style="width:16px;height:3px;background:#f97316;border-radius:1px"></div><span class="mono" style="font-size:0.65rem;color:#999">TURN</span></div>
+      <div style="display:flex;align-items:center;gap:0.4rem"><div style="width:16px;height:3px;border-top:2px dashed #3b82f6"></div><span class="mono" style="font-size:0.65rem;color:#93c5fd">WATER L/M/H = LIGHT/MEDIUM/HEAVY</span></div>
       <div id="legend-ambient" style="display:flex;align-items:center;gap:0.4rem;display:none"><div style="width:16px;height:3px;background:#f59e0b;border-radius:1px;border-top:1px dashed #f59e0b"></div><span class="mono" style="font-size:0.65rem;color:#f59e0b">AMBIENT</span></div>
       <div id="legend-ambient-api" style="display:flex;align-items:center;gap:0.4rem;display:none"><div style="width:16px;height:3px;background:#fbbf24;border-radius:1px;border-top:1px dotted #fbbf24"></div><span class="mono" style="font-size:0.65rem;color:#fbbf24">AMBIENT API</span></div>
       <div id="legend-delta" style="display:none;align-items:center;gap:0.4rem"><div style="width:16px;height:3px;background:#06b6d4;border-radius:1px"></div><span class="mono" style="font-size:0.65rem;color:#06b6d4">DELTA</span></div>
@@ -3326,17 +3327,17 @@ function renderChart(sorted){
   if(sorted.length&&!sorted[0].turned){
     turnAnnotations["built"]={type:"line",xMin:xVal(sorted[0]),xMax:xVal(sorted[0]),borderColor:"#4ade80",borderWidth:2,borderDash:[4,3]};
   }
-  // Blue "watered" lines, labeled VERTICALLY along the line as "W Light/Medium/Heavy"
-  // (compact so vertical text barely takes horizontal room); a 2-level y-stagger keeps
-  // immediate neighbours from touching.
+  // Blue "watered" lines, labeled with a SINGLE LETTER: L / M / H (Light / Medium / Heavy),
+  // or W when no amount was recorded. The legend under the chart spells the letters out.
+  // v3.84b: the label used to read "W Medium 5"; rotated 90 degrees its vertical extent is
+  // its text WIDTH (~40-50px), more than the stagger gap, so neighbours overlapped and the
+  // solid background hid one of them. One letter keeps the extent ~13px. The quantity is
+  // still shown in the entry list and the PDF tables, just not on the chart.
   var waterSeq=0;
   sorted.forEach(function(e,i){
     if(e.watered){
       var wx=xVal(e);
-      var amt=e.waterAmount?e.waterAmount.charAt(0).toUpperCase()+e.waterAmount.slice(1):"";
-      var qty=(e.waterQty!=null)?(amt?" "+e.waterQty:String(e.waterQty)):"";
-      var line2=(amt+qty).trim();
-      var wshort=line2?("W "+line2):"W";
+      var wshort=e.waterAmount?String(e.waterAmount).charAt(0).toUpperCase():"W";
       // Sit in the empty BOTTOM zone, with a SOLID background so the dotted line is hidden
       // behind the label and stays readable.
       // POSITION IS A FRACTION OF PLOT HEIGHT, MEASURED UP FROM THE BOTTOM - never a pixel
@@ -3347,7 +3348,9 @@ function renderChart(sorted){
       // label outside the plot - over the legend, or off the canvas entirely. With no
       // yAdjust the clamp is the last word and that cannot happen. Guarded by
       // test/g-chart-annotations.js; keep this in step with the PDF chart's copy.
-      var wpos=(waterSeq%2)?"26%":"12%";waterSeq++;
+      // 10% / 28%: an 18-point gap is ~32px on the tightest plot (the PDF, ~180px), more
+      // than twice one rotated letter's extent; the 10% level stays clear of the clamp zone.
+      var wpos=(waterSeq%2)?"28%":"10%";waterSeq++;
       turnAnnotations["water"+i]={type:"line",xMin:wx,xMax:wx,borderColor:"#3b82f6",borderWidth:2,borderDash:[2,2],
         label:{display:true,content:wshort,position:wpos,rotation:90,backgroundColor:"#0e1c38",borderColor:"#3b82f6",borderWidth:1,color:"#93c5fd",font:{size:8},padding:2}};
     }
@@ -4682,18 +4685,15 @@ function exportPDF(){
                 ta["turn"+i]={type:"line",xMin:i,xMax:i,borderColor:"#f97316",borderWidth:1.5,label:{display:true,content:"TURN",position:"end",backgroundColor:"rgba(249,115,22,0.15)",color:"#c2410c",font:{size:7},padding:1,rotation:90}};
               }
               if(e.watered){
-                // Vertical "W Light/Medium/Heavy" label along the line, 2-level stagger
+                // Vertical single-letter L / M / H label (W if no amount) along the line, 2-level stagger
                 // so close waterings don't overprint - same idea as the on-screen chart, and
                 // deliberately the SAME two percentages so the two charts cannot drift apart.
                 // Percent of plot height up from the bottom, never a pixel yAdjust - see the
                 // on-screen chart's comment for why. This canvas is a fixed 800x300 that also
                 // spends height on a legend and the "Day" axis title, so it is the path with
                 // the least room to spare.
-                var wamt=e.waterAmount?e.waterAmount.charAt(0).toUpperCase()+e.waterAmount.slice(1):"";
-                var wq=(e.waterQty!=null)?(wamt?" "+e.waterQty:String(e.waterQty)):"";
-                var wl2=(wamt+wq).trim();
-                var wshort=wl2?("W "+wl2):"W";
-                var wpos=(waterSeqPdf%2)?"26%":"12%";waterSeqPdf++;
+                var wshort=e.waterAmount?String(e.waterAmount).charAt(0).toUpperCase():"W";
+                var wpos=(waterSeqPdf%2)?"28%":"10%";waterSeqPdf++;
                 ta["water"+i]={type:"line",xMin:i,xMax:i,borderColor:"#3b82f6",borderWidth:1.2,borderDash:[2,2],label:{display:true,content:wshort,position:wpos,rotation:90,backgroundColor:"#ffffff",borderColor:"#3b82f6",borderWidth:1,color:"#2563eb",font:{size:7},padding:1}};
               }
             });
@@ -4714,7 +4714,12 @@ function exportPDF(){
           doc.setFont("helvetica","bold");doc.setFontSize(11);doc.setTextColor(50,50,50);
           doc.text("TEMPERATURE + MOISTURE CHART",M,y);y+=5;
           doc.setDrawColor(200,200,200);doc.line(M,y,W-M,y);y+=4;
-          doc.addImage(imgData,"PNG",M,y,CW,70);y+=76;
+          doc.addImage(imgData,"PNG",M,y,CW,70);
+          if(sortedEntries.some(function(e){return e.watered;})){
+            // Key for the single-letter water markers drawn on the chart above.
+            y+=73;doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(37,99,235);
+            doc.text("Water markers: L = Light, M = Medium, H = Heavy watering (W = amount not recorded)",M,y);y+=3;
+          } else {y+=76;}
         }catch(e){console.log("Chart image failed",e);}
         try{exportChart.destroy();}catch(e){}
         try{document.body.removeChild(exportCanvas);}catch(e){}

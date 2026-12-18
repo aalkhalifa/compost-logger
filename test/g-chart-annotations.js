@@ -18,11 +18,15 @@ const ROOT=path.join(__dirname,'..');
 const TARGET=process.argv[2]||'beta/index.html';
 const src=fs.readFileSync(path.resolve(ROOT,TARGET),'utf8');
 
-// A water-annotation site: everything from its leading comment to the end of the object
-// literal, so the stagger variable and the label options are both in scope.
+// A water-annotation site: from the `if(e.watered){` that follows the stagger counter to the
+// end of the water object literal, so the label text, the stagger variable and the label
+// options are all in scope. Anchored on CODE, not comments, so the same anchors exist in
+// older builds and the suite can be mutation-tested against them.
 function waterBlock(anchor,key){
-  const i=src.indexOf(anchor);
-  if(i<0)throw new Error("anchor not found: "+anchor);
+  const a=src.indexOf(anchor);
+  if(a<0)throw new Error("anchor not found: "+anchor);
+  const i=src.indexOf("if(e.watered){",a);
+  if(i<0)throw new Error("no if(e.watered){ after anchor: "+anchor);
   const k=src.indexOf(key,i);
   if(k<0)throw new Error("annotation not found after anchor: "+key);
   const j=src.indexOf("};",k);
@@ -32,9 +36,15 @@ function waterBlock(anchor,key){
 // Comments are stripped before any assertion: the comments at both sites explain the
 // yAdjust trap by name, and a guard that its own explanation trips is a guard nobody keeps.
 function stripComments(s){return s.replace(/^\s*\/\/.*$/gm,"");}
+// MIN_PLOT_H is the smallest plot-area height (px) each chart can have. Separation between
+// stagger levels is a percent of THIS, so the tightest case is the one that matters.
+//  - screen: canvas is never shorter than 260px CSS; legend is HTML (outside the canvas);
+//    the x-axis tick row at font 11 costs ~20px, so ~235px - 210 is a conservative floor.
+//  - PDF: a fixed 800x300 canvas that also draws a Chart.js legend (up to 2 rows, ~55px)
+//    plus x ticks and the "Day" title (~40px): ~205px - 180 is a conservative floor.
 const SITES=[
-  {name:"screen chart",block:stripComments(waterBlock("// Sit in the empty BOTTOM zone",'turnAnnotations["water"+i]='))},
-  {name:"PDF chart",   block:stripComments(waterBlock('// Vertical "W Light/Medium/Heavy" label','ta["water"+i]='))},
+  {name:"screen chart",minPlotH:210,block:stripComments(waterBlock("var waterSeq=0;",'turnAnnotations["water"+i]='))},
+  {name:"PDF chart",   minPlotH:180,block:stripComments(waterBlock("var waterSeqPdf=0;",'ta["water"+i]='))},
 ];
 
 let pass=0,fail=0;
@@ -85,6 +95,62 @@ t("screen and PDF use the same two stagger percentages",function(){
   if(a.length!==2||b.length!==2)throw new Error(
     "expected 2 percentages per chart, got screen "+a.length+" / PDF "+b.length);
   if(a.join(",")!==b.join(","))throw new Error("screen ["+a+"] vs PDF ["+b+"]");
+});
+
+// 5. SEPARATION, the property that actually failed on device in v3.84a. A label rotated
+//    90 degrees occupies its unrotated TEXT WIDTH vertically. The gap between the two
+//    stagger levels, on the tightest plot, must comfortably exceed the tallest label the
+//    code can produce, or the solid backgrounds paint one label over the other.
+//    Label text is not guessed: the label-building code is extracted from the block and run
+//    for every waterAmount / waterQty shape an entry can have.
+// Helvetica advance widths in em (upper-case, digits, punctuation); unknown chars 0.7em.
+const EM={" ":0.28,".":0.28,"0":0.56,"1":0.56,"2":0.56,"3":0.56,"4":0.56,"5":0.56,"6":0.56,
+  "7":0.56,"8":0.56,"9":0.56,A:0.67,B:0.67,C:0.72,D:0.72,E:0.67,F:0.61,G:0.78,H:0.72,I:0.28,
+  J:0.5,K:0.67,L:0.56,M:0.83,N:0.72,O:0.78,P:0.67,Q:0.78,R:0.72,S:0.67,T:0.61,U:0.72,V:0.67,
+  W:0.94,X:0.67,Y:0.67,Z:0.61};
+function textEm(t){var w=0;for(var c of String(t)){w+=(c in EM)?EM[c]:(/[a-z]/.test(c)?0.56:0.7);}return w;}
+function labelTexts(block){
+  const i=block.indexOf("if(e.watered){")+"if(e.watered){".length;
+  const j=block.search(/var\s+wpos\s*=/);
+  if(j<0)throw new Error("no wpos assignment in block");
+  const body=block.slice(i,j);
+  const cm=/content:([A-Za-z0-9_$]+)/.exec(block);
+  if(!cm)throw new Error("no content: variable on the water label");
+  const fn=new Function("e","xVal","return (function(){"+body+";return "+cm[1]+";})();");
+  const out=[];
+  [null,"light","medium","heavy"].forEach(function(a){[null,5,20,150].forEach(function(q){
+    out.push(String(fn({watered:true,waterAmount:a,waterQty:q,ts:0},function(){return 0;})));
+  });});
+  return out;
+}
+function num(block,re,what){const m=re.exec(block);if(!m)throw new Error("no "+what+" on the water label");return parseFloat(m[1]);}
+SITES.forEach(function(s){
+  t(s.name+": stagger separation exceeds the rotated label extent on the tightest plot",function(){
+    const font=num(s.block,/font:\{size:([0-9.]+)\}/,"font.size");
+    const pad=num(s.block,/padding:([0-9.]+)/,"padding");
+    const bw=num(s.block,/label:\{[^}]*borderWidth:([0-9.]+)/,"label borderWidth");
+    const texts=labelTexts(s.block);
+    let worst="",worstEm=0;
+    texts.forEach(function(x){var w=textEm(x);if(w>worstEm){worstEm=w;worst=x;}});
+    const extent=worstEm*font+2*pad+2*bw;               // vertical px once rotated 90deg
+    const p=percents(s.block).sort(function(a,b){return a-b;});
+    if(p.length!==2)throw new Error("expected 2 stagger percentages, got "+p.length);
+    const gap=(p[1]-p[0])*s.minPlotH;
+    // "Comfortably": centres must be 1.5 label-extents apart, i.e. at least half a label of
+    // clear space between neighbours, so font metrics and rounding cannot close it.
+    if(gap<1.5*extent)throw new Error("stagger gap "+gap.toFixed(1)+"px on a "+s.minPlotH+
+      "px plot < 1.5 x label extent "+extent.toFixed(1)+"px (worst label \""+worst+"\") - labels overlap");
+    // The lower level must sit above the plugin clamp zone (padding + half the extent from the
+    // plot floor), or the clamp pushes it up toward the upper level and eats the gap.
+    const lowCentre=p[0]*s.minPlotH;
+    if(lowCentre<pad+extent/2)throw new Error("lower level centre "+lowCentre.toFixed(1)+
+      "px is inside the clamp zone ("+(pad+extent/2).toFixed(1)+"px) - it will be pushed up");
+  });
+});
+
+t("screen and PDF produce the same label text for every water entry shape",function(){
+  const a=labelTexts(SITES[0].block).join("|"),b=labelTexts(SITES[1].block).join("|");
+  if(a!==b)throw new Error("screen ["+a+"] vs PDF ["+b+"]");
 });
 
 // 4. The percent semantics and the start=bottom orientation are specific to plugin v3.0.1.

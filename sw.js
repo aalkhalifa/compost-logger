@@ -1,13 +1,16 @@
-const CACHE = 'compost-logger-v3.84a';
+const CACHE = 'compost-logger-v3.84b';
+// Paths are RELATIVE to this file's own location, so the same sw.js works under
+// /compost-logger/ on GitHub Pages and at the root of compostlogger.com. Note addAll() is
+// all-or-nothing: if any entry 404s, the whole precache silently fails (the .catch below
+// swallows it). Every file listed here must exist next to sw.js. v3.84b removed
+// icon-192.png, which never existed and had been failing every precache.
 const ASSETS = [
-'/compost-logger/',
-'/compost-logger/index.html',
-// Precached so the Privacy Policy link works offline. Note addAll() is all-or-nothing:
-// if this 404s, the whole precache silently fails. It exists at the root AND in /beta/.
-'/compost-logger/privacy.html',
-'/compost-logger/manifest.json',
-'/compost-logger/icon-192.png',
-'/compost-logger/icon-512.png'
+'./',
+'./index.html',
+// Precached so the Privacy Policy link works offline. It exists at the root AND in /beta/.
+'./privacy.html',
+'./manifest.json',
+'./icon-512.png'
 ];
 
 self.addEventListener('install', e => {

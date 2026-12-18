@@ -26,5 +26,17 @@ for(const [u,want,label] of CASES){
   if(got===want){pass++;console.log(`  PASS  ${want?'cache  ':'BYPASS'}  ${label}`);}
   else{fail++;console.log(`  FAIL  ${label}: expected ${want} got ${got}`);}
 }
+// Precache list: addAll() is all-or-nothing, so ONE missing file silently kills the whole
+// precache (v3.84b found icon-192.png listed and absent). Every entry must be relative to
+// sw.js and exist in the repo next to it.
+const assetSrc=src.slice(src.indexOf('const ASSETS'),src.indexOf('];',src.indexOf('const ASSETS')));
+const assets=(assetSrc.match(/'[^']*'/g)||[]).map(s=>s.slice(1,-1));
+if(!assets.length){fail++;console.log('  FAIL  no ASSETS entries parsed');}
+for(const a of assets){
+  const rel=a==='./'?'./index.html':a;
+  const ok=/^\.\//.test(a)&&require('fs').existsSync(require('path').join(__dirname,'..',rel));
+  if(ok){pass++;console.log(`  PASS  precache  ${a}`);}
+  else{fail++;console.log(`  FAIL  precache entry ${a} is not a relative path to an existing file`);}
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail?1:0);

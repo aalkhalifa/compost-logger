@@ -36,7 +36,7 @@ a{color:#f97316}
 <body>
 <div class="wrap">
 
-<a href="index.html" class="back">&larr; BACK TO APP</a>
+<a href="index.html" class="back" onclick="var r=document.referrer;if(history.length&gt;1&amp;&amp;(!r||r.indexOf(location.origin+'/')===0)){history.back();return false;}">&larr; BACK TO APP</a>
 
 <h1>Privacy Policy - Compost Logger</h1>
 <div class="updated">LAST UPDATED: 22 JULY 2026</div>

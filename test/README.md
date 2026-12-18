@@ -5,7 +5,7 @@ of `beta/index.html` and run them in Node with stubbed globals — no build step
 framework, no network, no browser. Nothing here is loaded by the app.
 
 ```bash
-./test/run-all.sh          # all seven suites, 140 checks
+./test/run-all.sh          # all eight suites, 153 checks
 node test/prepare.js       # regenerate fixtures only (run-all does this for you)
 ```
 
@@ -23,6 +23,7 @@ code out of git history — that's what the equivalence suite diffs against.
 | `demo-pile-filter.js` | 21 | Demo pile never reaches a vault; adopted/renamed piles are never discarded; duplicates converge. Includes the both-sides merge case that the original harness missed. |
 | `g-chart-annotations.js` | 12 | Water-marker labels: no pixel `yAdjust`, percent positions, screen/PDF parity, plugin pinned at 3.0.1, and (v3.84b) the **separation** between the two stagger levels versus the rotated label extent on the tightest plot, computed by running the app's own label-building code. |
 | `h-escaping.js` | 19 | XSS guard (18 checks) plus spreadsheet formula injection in the CSV export (1). Loads the **whole** inline script into a Node `vm` with a recording fake DOM, fills every user/import/vault/AI-scan field with payloads (`<img onerror>`, `"><svg onload>`, `x');alert(1);//`), calls the real render functions, and parses every `innerHTML` write: no foreign elements, no foreign event attributes, every inline handler still parses with no payload code outside its string literals. Because it runs the real startup code, a new top-level browser API call can make it fail to load; add a stub to its sandbox rather than weakening a check. |
+| `i-display.js` | 13 | (v3.85a) Same vm harness as `h-escaping.js`, with recording jsPDF and Chart.js stubs. `fmtElapsed` boundaries (47h59m stays hours, 48h becomes days, 14+ days whole days) and the home/status cards that use it; the PDF's KEY METRICS **Thermophilic started** cannot read "not yet thermophilic" on the 30-day demo pile while PFRP days > 0; the PDF chart goes to `addImage` as a JPEG at `devicePixelRatio` <= 2 and images are embedded once; the screen chart's forced last Day tick sits at least 3/4 of a stride after the previous one. Each check fails on v3.84b or under a targeted mutation. |
 
 `real-vault-dryrun.js` is a manual tool, not part of `run-all.sh`. It runs a **real** vault
 blob through merge + payload-build to show what a sync would do to it, without touching the

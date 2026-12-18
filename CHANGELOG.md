@@ -51,10 +51,12 @@ No change to the biological model, stage logic, PFRP math or `complianceTemp()`.
   check fails on reverting item 4 only); targeted mutations (47h / <=48h threshold, 3x ratio,
   double embed, no fallback) each fail. Suite: **154 checks across 8 suites.**
 
-## [3.84b] - 2026-12-18 — BETA (built, not deployed; iPad check pending)
+## [3.84b] - 2026-12-18 — BETA (deployed to beta; privacy-button device check pending)
 
 **Fixes v3.84a's hidden water label, and closes a class of XSS.** Built on branch
-`claude/v3.84-safety`. Production's **app** stays `v3.83` (root `index.html` is untouched),
+`claude/v3.84-safety`; **pushed to `main` (deployed to beta) Dec 18 2026** and smoke-tested
+in a browser with M and L water labels visible. Still pending: the device check of the
+privacy page's BACK TO APP from the installed PWA. Production's **app** stays `v3.83` (root `index.html` is untouched),
 but **production users are not wholly unaffected**: `sw.js`, `manifest.json` and
 `privacy.html` live at the repo root and are shared by both channels, so pushing this branch
 changes them for production users at once — a new service worker installs and refreshes the

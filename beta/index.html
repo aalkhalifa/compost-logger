@@ -4782,12 +4782,14 @@ function exportPDF(){
           doc.setFont("helvetica","bold");doc.setFontSize(11);doc.setTextColor(50,50,50);
           doc.text("TEMPERATURE + MOISTURE CHART",M,y);y+=5;
           doc.setDrawColor(200,200,200);doc.line(M,y,W-M,y);y+=4;
-          doc.addImage(imgData,"JPEG",M,y,CW,70,"chart","FAST");
+          // True aspect of the 800x300 export canvas (67.5mm), not stretched to 70mm.
+          var chartH=CW*300/800;
+          doc.addImage(imgData,"JPEG",M,y,CW,chartH,"chart","FAST");
           if(sortedEntries.some(function(e){return e.watered;})){
             // Key for the single-letter water markers drawn on the chart above.
-            y+=73;doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(37,99,235);
+            y+=chartH+3;doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(37,99,235);
             doc.text("Water markers: L = Light, M = Medium, H = Heavy watering (W = amount not recorded)",M,y);y+=3;
-          } else {y+=76;}
+          } else {y+=chartH+6;}
         }catch(e){console.log("Chart image failed",e);}
         try{exportChart.destroy();}catch(e){}
         try{exportCanvas.width=0;exportCanvas.height=0;}catch(e){}

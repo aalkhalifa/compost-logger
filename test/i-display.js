@@ -219,6 +219,13 @@ t("PDF chart rendered at a fixed pixel ratio <= 2 (not the device's 3x)",functio
   const r=c.config.options.devicePixelRatio;
   if(!(r>=1&&r<=2))throw new Error("devicePixelRatio is "+r+" (inherits the device's when unset)");
 });
+t("PDF chart placed at the export canvas's true aspect ratio (800x300)",function(){
+  const r=runPDF(demoPile());
+  const a=r.images.filter(function(a){return /^data:image\//.test(String(a[0]));})[0];
+  if(!a)throw new Error("no chart image");
+  const ratio=a[5]/a[4];
+  if(Math.abs(ratio-300/800)>0.002)throw new Error("height/width "+ratio.toFixed(4)+" (want 0.375)");
+});
 t("PDF embeds each image once (banner + chart)",function(){
   const r=runPDF(demoPile());
   if(r.images.length>2)throw new Error(r.images.length+" addImage calls");

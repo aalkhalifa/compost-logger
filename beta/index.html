@@ -940,7 +940,7 @@ function totVol(m){return Object.values(m).flat().reduce(function(s,i){return s+
 function catVol(items){return items.reduce(function(s,i){return s+(parseFloat(i.volume)||0);},0);}
 function getBand(f){if(!f||f<131)return null;return BANDS.find(function(b){return f>=b.min&&f<=b.max;})||null;}
 function mColor(p){if(!p)return"#222";if(p>=60)return"#1565c0";if(p>=50)return"#1e88e5";if(p>=40)return"#4a90d9";return"#7ab3e0";}
-function fmtHours(ms){if(ms<0)return"0h 0m";var h=Math.floor(ms/3600000);var m=Math.round((ms%3600000)/60000);return h+"h "+m+"m";}
+function fmtHours(ms){if(ms<0)return"0h 0m";var tm=Math.round(ms/60000);var h=Math.floor(tm/60);var m=tm%60;return h+"h "+m+"m";}
 // v3.85a: display-only elapsed time ("since" / "ago" strings). Below 48h it is exactly
 // fmtHours (turn timing needs the minutes); 2-14 days "6d 4h"; beyond that "156 days".
 // Never use for model quantities (stage hours, cycle durations, band labels).

@@ -144,6 +144,11 @@ t("fmtElapsed: short times unchanged from fmtHours",function(){
     eq(vm.runInContext("fmtElapsed("+ms+")",sandbox),vm.runInContext("fmtHours("+ms+")",sandbox));
   });
 });
+t("fmtHours: 59.5+ minutes carry into the hour (no 'Xh 60m')",function(){
+  eq(vm.runInContext("fmtHours("+(47*H+59*60000+40000)+")",sandbox),"48h 0m");
+  eq(vm.runInContext("fmtHours("+(59*60000+30000)+")",sandbox),"1h 0m");
+  eq(vm.runInContext("fmtHours("+(5*H+29*60000+29000)+")",sandbox),"5h 29m");
+});
 // ---- 1b. the rendered screens use it ----
 function homeHTML(p){setPiles([p]);const b=writes.length;vm.runInContext("renderHome();",sandbox);
   return writes.slice(b).map(function(w){return w.html;}).join("\n");}

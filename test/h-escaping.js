@@ -95,7 +95,11 @@ const P=[
   "x');alert(1);//",
   'x");alert(1);//',
 ];
-function bad(i){return P[i%P.length];}
+// Every field gets a distinct payload PLUS a combined one that breaks out of a double-quoted
+// attribute, a single-quoted attribute and a JS string at once. So no field can pass just
+// because the payload it happened to draw does not match its context.
+const COMBO='"\'><svg onload=alert(1)>\');alert(1);//';
+function bad(i){return P[i%P.length]+COMBO;}
 
 function hostileItem(i){return {id:bad(i),name:bad(i+1),volume:bad(i+2),notes:bad(i+3),
   fastN:bad(i),slowN:bad(i+1),brown:bad(i+2),fastN_locked:false,slowN_locked:false,brown_locked:false};}

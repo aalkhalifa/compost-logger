@@ -106,7 +106,7 @@ function hostileItem(i){return {id:bad(i),name:bad(i+1),volume:bad(i+2),notes:ba
 function hostileMats(){return {highN:[hostileItem(0),hostileItem(1)],greens:[hostileItem(2)],browns:[hostileItem(3)]};}
 function hostileEntry(i,ts,extra){return Object.assign({id:bad(i),ts:ts,date:bad(i+1),time:bad(i+2),
   core1:140,core2:145,core3:150,moisture:bad(i+3),notes:bad(i+4),turned:false,watered:true,
-  waterAmount:"medium"},extra||{});}
+  waterAmount:"medium",waterQty:bad(i+4)},extra||{});}
 const now=Date.now();
 function setState(){
   vm.runInContext("tempUnit='F';",sandbox);
@@ -194,7 +194,7 @@ render("ingredient editor, new pile (name, volume, notes, ratios, ids)","renderC
 render("ingredient editor, edit recipe","renderCatItems(CATS[0],'edit');",false);
 render("ingredient suggestions dropdown (ingredient history)","(function(){var it=newMaterials.highN[0];var inp=document.getElementById('cat-iname-'+it.id);inp.value='';showSuggFor('highN',it.id,'cat','new');})();",true);
 render("dashboard recipe summary (item names, notes, container unit)","expandedCats.add('highN');expandedCats.add('greens');expandedCats.add('browns');renderRecipeSummary(piles[0]);",true);
-render("entries table (date, time, moisture, entry ids)","renderLogTable(piles[0].entries.slice().sort(function(a,b){return new Date(a.ts)-new Date(b.ts);}),piles[0]);",true);
+render("entries table (date, time, moisture, water amount/qty, entry ids)","renderLogTable(piles[0].entries.slice().sort(function(a,b){return new Date(a.ts)-new Date(b.ts);}),piles[0]);",true);
 render("status card incl. calendar button (pile name in handler)","(function(){var p=piles[1];p.entries=p.entries.slice(1);p.entries[0].ts=new Date(Date.now()-7200000).toISOString();var s=p.entries.slice().sort(function(a,b){return new Date(a.ts)-new Date(b.ts);});var l=s[s.length-1];renderStatusCard(p,s,l,getBand(avgCore(l)));})();",false,"addToCalendar(");
 render("setup validation errors (ingredient name)","(function(){var it=newMaterials.highN[0];it.volume='';document.getElementById('new-pile-name').value='x';validatePileSetup();})();",true);
 render("toast message (pile name on delete)","showToast(piles[0].name,function(){});",false);

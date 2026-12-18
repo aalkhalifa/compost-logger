@@ -22,7 +22,8 @@ PDF**, plus the privacy page's BACK TO APP from the installed PWA.
   apart on the tightest plot (the 800x300 PDF, ~180px), more than twice a label's extent, and
   the lower level sits clear of the plugin's clamp zone. A key under the screen chart and under
   the PDF chart image spells the letters out. The water **quantity is no longer drawn on the
-  chart**; it is still in the entry list and the PDF tables.
+  chart**; the entries table now shows the amount letter and quantity beside the 💧
+  droplet (e.g. `💧 M 20`, escaped), and the PDF tables show them as before.
 - **XSS.** Pile, site, recipe, ingredient and entry fields — typed, imported from CSV / Excel /
   JSON, or synced from a vault — were concatenated into `innerHTML` unescaped, as were the AI
   photo-scan reply (notes, confidence, values) and its error message. All are now escaped.

@@ -3339,8 +3339,8 @@ function renderChart(sorted){
   // or W when no amount was recorded. The legend under the chart spells the letters out.
   // v3.84b: the label used to read "W Medium 5"; rotated 90 degrees its vertical extent is
   // its text WIDTH (~40-50px), more than the stagger gap, so neighbours overlapped and the
-  // solid background hid one of them. One letter keeps the extent ~13px. The quantity is
-  // still shown in the entry list and the PDF tables, just not on the chart.
+  // solid background hid one of them. One letter keeps the extent ~13px. The amount letter
+  // and quantity are shown next to the droplet in the entries table, and in the PDF tables.
   var waterSeq=0;
   sorted.forEach(function(e,i){
     if(e.watered){
@@ -3920,7 +3920,11 @@ function renderLogTable(sorted,pile){
       '<td class="mono" style="padding:0.3rem 0.4rem;color:#a855f7;font-size:0.8rem">'+(en.core3!=null?dispStr(en.core3):"-")+'</td>'+
       c4Cell+
       '<td style="padding:0.3rem 0.4rem">'+moistCell+'</td>'+
-      '<td class="mono" style="padding:0.3rem 0.4rem;color:'+(en.turned?"#f97316":"#1a1a1a")+';font-size:0.8rem">'+(en.turned?((sorted.length&&en.id===sorted[0].id)?"BUILT":"YES"):"-")+(en.watered?' <span title="watered" style="color:#3b82f6">\uD83D\uDCA7</span>':"")+'</td>'+
+      '<td class="mono" style="padding:0.3rem 0.4rem;color:'+(en.turned?"#f97316":"#1a1a1a")+';font-size:0.8rem">'+(en.turned?((sorted.length&&en.id===sorted[0].id)?"BUILT":"YES"):"-")+(en.watered?' <span title="watered" style="color:#3b82f6">\uD83D\uDCA7</span>'+(function(){
+        // Amount letter + quantity beside the droplet: the chart label is one letter only.
+        var wt=((en.waterAmount?String(en.waterAmount).charAt(0).toUpperCase():"")+(en.waterQty!=null?" "+en.waterQty:"")).trim();
+        return wt?'<span style="color:#3b82f6;font-size:0.65rem;margin-left:0.15rem">'+escapeHtml(wt)+'</span>':"";
+      })():"")+'</td>'+
       '<td style="padding:0.3rem 0.3rem"><button onclick="openEdit(\''+escJs(en.id)+'\')" class="btn-sm" style="padding:0.2rem 0.4rem;font-size:0.66rem">EDIT</button></td>'+
     '</tr>';
   }).join("")+'</tbody>';

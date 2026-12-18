@@ -39,7 +39,8 @@ still works.**
   tall instead of ~45-60px; the stagger is **10% / 28%** on both charts (~32px apart on the
   ~180px PDF plot, more than twice a label's extent, and the 10% level clears the clamp
   zone). A key sits under the screen chart and under the PDF chart image. The water
-  **quantity is no longer on the chart** (it is still in the entry list and PDF tables).
+  **quantity is no longer on the chart**; the entries table shows the amount letter and
+  quantity beside the droplet (`💧 M 20`), and the PDF tables show them as before.
   `test/g-chart-annotations.js` now runs the app's own label code for every entry shape and
   asserts **separation vs. rotated extent** on the tightest plot; it fails on v3.84a and on
   the old text with the new gap. **Still only the device settles it:** iPad Safari, pile

@@ -4778,6 +4778,7 @@ function exportPDF(){
           flatCtx.fillStyle="#ffffff";flatCtx.fillRect(0,0,flatCanvas.width,flatCanvas.height);
           flatCtx.drawImage(exportCanvas,0,0);
           var imgData=flatCanvas.toDataURL("image/jpeg",0.9);
+          flatCanvas.width=0;flatCanvas.height=0;   // free the bitmap now (iOS canvas memory cap)
           doc.setFont("helvetica","bold");doc.setFontSize(11);doc.setTextColor(50,50,50);
           doc.text("TEMPERATURE + MOISTURE CHART",M,y);y+=5;
           doc.setDrawColor(200,200,200);doc.line(M,y,W-M,y);y+=4;
@@ -4789,6 +4790,7 @@ function exportPDF(){
           } else {y+=76;}
         }catch(e){console.log("Chart image failed",e);}
         try{exportChart.destroy();}catch(e){}
+        try{exportCanvas.width=0;exportCanvas.height=0;}catch(e){}
         try{document.body.removeChild(exportCanvas);}catch(e){}
         try{finishPDF();}catch(e){console.error("PDF finish failed",e);alert("PDF export failed: "+e.message);}
       },100);
